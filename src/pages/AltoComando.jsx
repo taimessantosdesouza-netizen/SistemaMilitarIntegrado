@@ -309,7 +309,7 @@ export default function AltoComando({
                 />
                 <input
                   type="password"
-                  minLength={12}
+                  minLength={6}
                   autoComplete="new-password"
                   required
                   placeholder="Senha inicial (mín. 12 caracteres)"
