@@ -15,6 +15,7 @@ import { createCroppedEvidence } from './utils/imageCropper';
 import Header from './components/layout/Header';
 import AltoComando from './pages/AltoComando';
 import Dashboard from './pages/Dashboard';
+import CAD from './pages/CAD';
 import Infopen from './pages/Infopen';
 import Renavam from './pages/Renavam';
 import Relatorios from './pages/Relatorios';
@@ -1047,6 +1048,10 @@ if (!currentUser) {
   />
 )}
        
+{activeTab === 'cad' && (
+  <CAD currentUser={currentUser} officers={officers} />
+)}
+
 {activeTab === 'operacional' && (
   <Dashboard
     activeShift={activeShift}
