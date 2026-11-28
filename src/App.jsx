@@ -819,6 +819,7 @@ export default function App() {
     if (!canRecruit || !supabase) { alert('Cadastro exclusivo do administrador autorizado.'); return; }
     if (!newOfficer.email || (newOfficer.password || '').length < 6) {
   alert('Informe o e-mail e uma senha de pelo menos 6 caracteres.'); return;
+    }
       
     const { data, error } = await supabase.functions.invoke('create-pm-officer', {
       body: { email: newOfficer.email, password: newOfficer.password,
