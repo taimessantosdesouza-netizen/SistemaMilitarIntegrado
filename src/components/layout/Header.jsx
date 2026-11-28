@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { formatDuration } from '../../utils/formatters';
+import NotificationCenter from './NotificationCenter';
 
 export default function Header({
   currentUser,
@@ -141,6 +142,8 @@ export default function Header({
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Painel</span>
           </button>
+
+          <NotificationCenter key={currentUser.id} currentUser={currentUser} />
 
           <button
             onClick={handleLogout}
