@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldAlert, FolderOpen, Folder, ChevronUp, ChevronDown, Check, Copy, Trash2, Plus } from 'lucide-react';
-import { RANKS } from '../constants/ranks';
+const RECRUIT_RANKS = [{ level: 1, name: "Recruta" }, { level: 2, name: "Policial Militar" }, { level: 4, name: "Subcomandante" }];
 import { formatDateTime } from '../utils/formatters';
 
 export default function AltoComando({
@@ -21,6 +21,7 @@ export default function AltoComando({
   cmdReviewNotesMap,
   setCmdReviewNotesMap,
   handleReviewReport,
+  canRecruit,
   handleAddOfficer,
   newOfficer,
   setNewOfficer
@@ -254,6 +255,7 @@ export default function AltoComando({
               </div>
             )}
 
+            {canRecruit && (
             <div className="bg-slate-900/75 backdrop-blur-xl border border-blue-500/30 rounded-2xl p-6 shadow-lg">
               <h3 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                 <Plus className="w-5 h-5 text-emerald-400" />
@@ -278,6 +280,7 @@ export default function AltoComando({
                 />
                 <input
                   type="text"
+                  required
                   placeholder="Nome RP (Ex: Sd. Silva)"
                   value={newOfficer.rp_name}
                   onChange={(e) => setNewOfficer({ ...newOfficer, rp_name: e.target.value })}
@@ -289,18 +292,29 @@ export default function AltoComando({
                   style={{ colorScheme: 'dark' }}
                   className="bg-slate-950/80 border border-blue-900/70 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-lg px-2 py-2 text-white"
                 >
-                  {RANKS.map((r) => (
+                  {RECRUIT_RANKS.map((r) => (
                     <option key={r.level} value={r.level}>
                       {r.name} (Nível {r.level})
                     </option>
                   ))}
                 </select>
                 <input
-                  type="password"
+                  type="email"
                   required
-                  placeholder="PIN funcional"
-                  value={newOfficer.pin_code}
-                  onChange={(e) => setNewOfficer({ ...newOfficer, pin_code: e.target.value })}
+                  autoComplete="off"
+                  placeholder="E-mail de acesso"
+                  value={newOfficer.email}
+                  onChange={(e) => setNewOfficer({ ...newOfficer, email: e.target.value })}
+                  className="bg-slate-950/80 border border-blue-900/70 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-lg px-3 py-2 text-white"
+                />
+                <input
+                  type="password"
+                  minLength={12}
+                  autoComplete="new-password"
+                  required
+                  placeholder="Senha inicial (mín. 12 caracteres)"
+                  value={newOfficer.password}
+                  onChange={(e) => setNewOfficer({ ...newOfficer, password: e.target.value })}
                   className="bg-slate-950/80 border border-blue-900/70 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-lg px-3 py-2 text-white font-mono"
                 />
                 <button
@@ -311,6 +325,7 @@ export default function AltoComando({
                 </button>
               </form>
             </div>
+            )}
           </div>
   );
 }
