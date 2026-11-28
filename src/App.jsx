@@ -648,7 +648,7 @@ export default function App() {
       review_status: 'PENDENTE',
       reviewed_by: null,
       reviewer_rank: null,
-      review_notes: '',
+      review_notes: null,
       reviewed_at: null,
       created_at: new Date().toISOString()
     };
