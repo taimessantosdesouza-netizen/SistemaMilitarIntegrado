@@ -136,6 +136,9 @@ export default function App() {
 
       const user = currentUserRef.current;
       if (!user || user.rank_level < 4) return;
+      if (user.status !== 'Ativo') return;
+      if ((rep.author_nick || '').trim().toLowerCase() ===
+          (user.roblox_nick || '').trim().toLowerCase()) return;
 
       const toastId = `${rep.id}-${Date.now()}`;
       const newToast = {
@@ -681,26 +684,7 @@ export default function App() {
     setReportImageName('');
     setCropZoom(1);
 
-    if (isHighRank) {
-      const toastId = `${savedReport.id}-${Date.now()}`;
-      setReportToasts((prev) => [
-        {
-          toastId,
-          reportId: savedReport.id,
-          author_nick: savedReport.author_nick,
-          author_rank: savedReport.author_rank,
-          location: savedReport.location || 'Local não informado',
-          incident_code: savedReport.incident_code || 'Código 1',
-          outcome: savedReport.outcome || 'Registrado',
-          created_at: savedReport.created_at
-        },
-        ...prev
-      ].slice(0, 4));
-      await playNotificationSound();
-      setTimeout(() => {
-        setReportToasts((prev) => prev.filter((t) => t.toastId !== toastId));
-      }, 10000);
-    }
+
   };
 
   const handleReviewReport = async (report, decision, customNotes) => {
