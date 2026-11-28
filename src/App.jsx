@@ -16,6 +16,7 @@ import Header from './components/layout/Header';
 import AltoComando from './pages/AltoComando';
 import Dashboard from './pages/Dashboard';
 import CAD from './pages/CAD';
+import MapaOperacional from './pages/MapaOperacional';
 import Infopen from './pages/Infopen';
 import Renavam from './pages/Renavam';
 import Relatorios from './pages/Relatorios';
@@ -42,6 +43,7 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
 
   const [activeTab, setActiveTab] = useState('operacional');
+  const [mapCall, setMapCall] = useState(null);
   // Remove a preferência antiga de seleção de corporação, se existir.
   useEffect(() => { localStorage.removeItem('sigp_pantanoria_selected_corps'); }, []);
   const [globalSearch, setGlobalSearch] = useState('');
@@ -1049,7 +1051,11 @@ if (!currentUser) {
 )}
        
 {activeTab === 'cad' && (
-  <CAD currentUser={currentUser} officers={officers} />
+  <CAD currentUser={currentUser} officers={officers} onOpenMap={call => { setMapCall(call); setActiveTab('mapa'); }} />
+)}
+
+{activeTab === 'mapa' && (
+  <MapaOperacional currentUser={currentUser} focusCall={mapCall} onFocusConsumed={() => setMapCall(null)} />
 )}
 
 {activeTab === 'operacional' && (
