@@ -8,7 +8,7 @@ const field='w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm 
 const colors={BAIXA:'#22c55e',MEDIA:'#eab308',ALTA:'#f97316',EMERGENCIA:'#ef4444'};
 const states={DISPONIVEL:'Disponível',PATRULHANDO:'Patrulhando',EM_DESLOCAMENTO:'Em deslocamento',EM_OCORRENCIA:'Em ocorrência',NA_BASE:'Na base'};
 const initial={x:0,y:0,w:W,h:H};
-export default function MapaOperacional({currentUser}) {
+export default function MapaOperacional({currentUser,focusCall,onFocusConsumed}) {
  const [source,setSource]=useState({categories:[],markers:[]}),[calls,setCalls]=useState([]),[units,setUnits]=useState([]);
  const [view,setView]=useState(initial),[query,setQuery]=useState(''),[category,setCategory]=useState('1'),[layers,setLayers]=useState({places:true,calls:true,units:true});
  const [mode,setMode]=useState('browse'),[point,setPoint]=useState(null),[selected,setSelected]=useState(null),[status,setStatus]=useState('PATRULHANDO');
@@ -17,6 +17,7 @@ export default function MapaOperacional({currentUser}) {
  useEffect(()=>{let live=true;fetch(url('greenville-locais.json')).then(r=>{if(!r.ok)throw Error('Arquivo de locais não encontrado');return r.json()}).then(d=>{if(live)setSource(d)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[]);
  const load=useCallback(async()=>{const [a,b]=await Promise.all([supabase.from('pm_cad_calls').select('*').not('status','in','(FINALIZADA,CANCELADA)'),supabase.from('pm_unit_positions').select('*')]);if(a.error||b.error)setError((a.error||b.error).message);if(!a.error)setCalls(a.data||[]);if(!b.error)setUnits(b.data||[])},[]);
  useEffect(()=>{if(!currentUser?.id)return;load();const c=supabase.channel('mapa-'+currentUser.id).on('postgres_changes',{event:'*',schema:'public',table:'pm_cad_calls'},load).on('postgres_changes',{event:'*',schema:'public',table:'pm_unit_positions'},load).subscribe();const t=setInterval(load,15000);return()=>{clearInterval(t);supabase.removeChannel(c)}},[currentUser?.id,load]);
+ useEffect(()=>{if(!focusCall)return;const x=focusCall.map_x,y=focusCall.map_y;if(Number.isFinite(x)&&Number.isFinite(y)){setView({x:Math.max(0,Math.min(W-500,x-250)),y:Math.max(0,Math.min(H-375,H-y-187.5)),w:500,h:375});setSelected({title:`CAD-${focusCall.call_number}: ${focusCall.title}`,description:`${focusCall.location} • ${focusCall.status}`});}onFocusConsumed?.()},[focusCall,onFocusConsumed]);
  const cats=new Map(source.categories.map(c=>[String(c.id),c]));
  const places=source.markers.filter(m=>Array.isArray(m.position)&&m.position.every(Number.isFinite)&&(!category||String(m.categoryId)===category)&&(!query||String(m.popup?.title||'').toLowerCase().includes(query.toLowerCase())));
  const coords=e=>{const el=svg.current;const p=el.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(el.getScreenCTM().inverse())};
