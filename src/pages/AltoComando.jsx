@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldAlert, FolderOpen, Folder, ChevronUp, ChevronDown, Check, Copy, Trash2, Plus } from 'lucide-react';
 const RECRUIT_RANKS = [{ level: 1, name: "Recruta" }, { level: 2, name: "Policial Militar" }, { level: 4, name: "Subcomandante" }];
 import { formatDateTime } from '../utils/formatters';
@@ -26,36 +26,35 @@ export default function AltoComando({
   newOfficer,
   setNewOfficer
 }) {
+  const [tab, setTab] = useState('overview');
+  const [search, setSearch] = useState('');
+  const [showRecruit, setShowRecruit] = useState(false);
+  const tabs = [['overview','Visão geral'], ['staff','Efetivo'], ...(isHighRank ? [['reports','Relatórios']] : [])];
+  const openReports = () => { setTab('reports'); setCmdReportsFolderOpen(true); };
   return (
-          <div className="space-y-6">
-            <div className="bg-gradient-to-br from-blue-950/80 via-slate-900/90 to-slate-950/80 border border-blue-500/30 rounded-2xl p-7 shadow-[0_0_35px_rgba(37,99,235,0.12)] backdrop-blur-xl flex flex-col gap-6">
-              <div>
-                <p className="text-[10px] font-mono tracking-[0.3em] text-blue-400 mb-3">SIGP / CENTRAL DE OPERAÇÕES / COMANDO</p>
-                <div className="flex items-center gap-2 text-amber-400 font-bold text-xl md:text-2xl">
-                  <ShieldAlert className="w-5 h-5" />
-                  PAINEL DO ALTO COMANDO — {currentUser.rank_name.toUpperCase()}
-                </div>
-                <p className="text-xs text-slate-300 mt-1">
-                  Pasta de relatórios para aprovação/reprovação e recrutamento. A auditoria de turnos fica em <strong>Ponto & Patrulha</strong> e o prontuário do efetivo em <strong>Hierarquia & Mural</strong>.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-slate-950/70 border border-blue-500/25 px-5 py-5 rounded-xl text-center hover:border-blue-400/60 transition shadow-lg">
-                  <div className="text-4xl font-extrabold tabular-nums text-emerald-400">{activeShiftsAll.length}</div>
-                  <div className="text-xs uppercase tracking-widest text-slate-400 mt-2">Em Serviço</div>
-                </div>
-                <div className="bg-slate-950/70 border border-blue-500/25 px-5 py-5 rounded-xl text-center hover:border-blue-400/60 transition shadow-lg">
-                  <div className="text-4xl font-extrabold tabular-nums text-blue-400">{officers.length}</div>
-                  <div className="text-xs uppercase tracking-widest text-slate-400 mt-2">Efetivo Total</div>
-                </div>
-                <div className="bg-slate-950/70 border border-blue-500/25 px-5 py-5 rounded-xl text-center hover:border-blue-400/60 transition shadow-lg">
-                  <div className="text-4xl font-extrabold tabular-nums text-amber-400">{pendingReportsCount}</div>
-                  <div className="text-xs uppercase tracking-widest text-slate-400 mt-2">Rel. Pendentes</div>
-                </div>
-              </div>
-            </div>
-
-            {isHighRank && (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-blue-900/70 bg-slate-950/80 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div><p className="text-xs text-blue-400 tracking-widest">SIGP / ADMINISTRAÇÃO</p><h2 className="text-xl font-bold text-white mt-1">Alto Comando</h2><p className="text-xs text-slate-400 mt-1">{currentUser.rank_name}</p></div>
+          {canRecruit && <button type="button" onClick={() => { setTab('staff'); setShowRecruit(true); }} className="flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 px-4 py-2 text-sm font-bold text-white"><Plus className="w-4 h-4"/> Novo policial</button>}
+        </div>
+        <nav className="flex flex-wrap gap-2 mt-5 border-t border-slate-800 pt-3" aria-label="Seções do Alto Comando">
+          {tabs.map(([id,label]) => <button key={id} type="button" aria-pressed={tab===id} onClick={() => id==='reports' ? openReports() : setTab(id)} className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab===id ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40' : 'text-slate-400 hover:bg-slate-800'}`}>{label}{id==='reports' && pendingReportsCount>0 ? ` (${pendingReportsCount})` : ''}</button>)}
+        </nav>
+      </div>
+      {tab==='overview' && <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[[activeShiftsAll.length,'Em serviço','text-emerald-400'],[officers.length,'Efetivo total','text-blue-400'],[pendingReportsCount,'Relatórios pendentes','text-amber-400']].map(([count,label,color]) => <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/80 p-5"><p className="text-sm text-slate-400">{label}</p><p className={`text-3xl font-bold mt-2 ${color}`}>{count}</p></div>)}
+        </div>
+        {isHighRank && <button type="button" onClick={openReports} className="w-full text-left rounded-xl border border-slate-800 bg-slate-900/80 hover:border-blue-500 p-5"><span className="font-bold text-white">Central de relatórios</span><p className="text-sm text-slate-400 mt-1">{pendingReportsCount ? `${pendingReportsCount} relatório(s) pendente(s)` : 'Nenhum relatório pendente'} · Abrir central</p></button>}
+        <p className="text-xs text-slate-400">Comunicados e prontuários: Hierarquia &amp; Mural. Turnos: Ponto &amp; Patrulha.</p>
+      </div>}
+      {tab==='staff' && <section className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+        <div className="flex flex-wrap justify-between items-center gap-3"><h3 className="font-bold text-white">Efetivo</h3><input aria-label="Pesquisar policial" placeholder="Pesquisar nome, nick ou matrícula" value={search} onChange={e=>setSearch(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white w-full sm:w-72"/></div>
+        <div className="divide-y divide-slate-800">{officers.filter(o=>[o.rp_name,o.roblox_nick,o.badge_number,o.rank_name].join(' ').toLowerCase().includes(search.toLowerCase())).map(o=><div key={o.id} className="flex flex-wrap justify-between gap-2 py-3"><div><p className="text-sm font-semibold text-white">{o.rp_name}</p><p className="text-xs text-slate-400">@{o.roblox_nick} · {o.badge_number}</p></div><div className="text-right"><p className="text-xs text-blue-300">{o.rank_name}</p><p className="text-xs text-slate-400">{o.status}</p></div></div>)}</div>
+        <p className="text-xs text-slate-400">Alterações de prontuário continuam em Hierarquia &amp; Mural.</p>
+      </section>}
+            {tab === 'reports' && isHighRank && (
               <div className="bg-slate-900/75 backdrop-blur-xl border border-blue-500/30 rounded-2xl overflow-hidden shadow-lg">
                 <button
                   type="button"
@@ -206,7 +205,7 @@ export default function AltoComando({
                                   <span className="font-mono">{formatDateTime(rep.created_at)}</span>
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row gap-2">
+                                {rep.author_nick !== currentUser.roblox_nick && status === 'PENDENTE' && <div className="pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row gap-2">
                                   <input
                                     type="text"
                                     placeholder="Parecer do Comando..."
@@ -244,7 +243,7 @@ export default function AltoComando({
                                       Reprovar
                                     </button>
                                   </div>
-                                </div>
+                                </div>}
                               </div>
                             );
                           })}
@@ -255,11 +254,12 @@ export default function AltoComando({
               </div>
             )}
 
-            {canRecruit && (
+            {tab === 'staff' && canRecruit && showRecruit && (
             <div className="bg-slate-900/75 backdrop-blur-xl border border-blue-500/30 rounded-2xl p-6 shadow-lg">
               <h3 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                 <Plus className="w-5 h-5 text-emerald-400" />
-                Recrutar / Cadastrar Policial
+                Cadastrar policial
+                <button type="button" onClick={() => setShowRecruit(false)} className="ml-auto text-xs text-slate-400 hover:text-white">Fechar</button>
               </h3>
               <form onSubmit={handleAddOfficer} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
                 <input
