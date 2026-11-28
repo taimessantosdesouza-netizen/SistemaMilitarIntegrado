@@ -9,7 +9,6 @@ export default function Login({
   setLoginPin,
   loginError,
   onSubmit,
-  onQuickFill,
   isSupabaseConfigured,
 }) {
   const [showIntro, setShowIntro] = useState(true);
@@ -21,7 +20,6 @@ export default function Login({
       />
     );
   }
-  // O return original continua aqui.
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden">
      <div className="absolute inset-0 pointer-events-none">
@@ -42,7 +40,6 @@ export default function Login({
         setLoginPin={setLoginPin}
         loginError={loginError}
         onSubmit={onSubmit}
-        onQuickFill={onQuickFill}
         isSupabaseConfigured={isSupabaseConfigured}
       />
     </div>
