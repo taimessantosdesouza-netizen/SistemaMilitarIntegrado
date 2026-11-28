@@ -312,7 +312,7 @@ export default function AltoComando({
                   minLength={6}
                   autoComplete="new-password"
                   required
-                  placeholder="Senha inicial (mín. 12 caracteres)"
+                  placeholder="Senha inicial (mín. 6 caracteres)"
                   value={newOfficer.password}
                   onChange={(e) => setNewOfficer({ ...newOfficer, password: e.target.value })}
                   className="bg-slate-950/80 border border-blue-900/70 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-lg px-3 py-2 text-white font-mono"
