@@ -23,32 +23,22 @@ import Hierarquia from './pages/Hierarquia';
 
 export default function App() {
   // Este portal agora atende exclusivamente à Polícia Militar.
-  const [currentUser, setCurrentUser] = useState(() => {
-    const saved = localStorage.getItem('sigp_pantanoria_user');
-    if (!saved) return null;
-    try {
-      const user = JSON.parse(saved);
-      // Impede que uma sessão antiga de outra corporação entre no sistema da PM.
-      if (String(user?.badge_number || '').toUpperCase().startsWith('BM-')) {
-        localStorage.removeItem('sigp_pantanoria_user');
-        return null;
-      }
-      return user;
-    } catch {
-      localStorage.removeItem('sigp_pantanoria_user');
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [canRecruit, setCanRecruit] = useState(false);
+  const loginBusy = useRef(false);
+  const officerFields = 'id,badge_number,roblox_nick,rp_name,rank_level,rank_name,status,warnings,total_hours,created_at';
+
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [officers, setOfficers] = useState(INITIAL_OFFICERS);
-  const [dutyLogs, setDutyLogs] = useState(INITIAL_DUTY_LOGS);
-  const [citizens, setCitizens] = useState(INITIAL_CITIZENS);
-  const [vehicles, setVehicles] = useState(INITIAL_VEHICLES);
-  const [reports, setReports] = useState(INITIAL_REPORTS);
-  const [announcements, setAnnouncements] = useState(INITIAL_ANNOUNCEMENTS);
+  const [officers, setOfficers] = useState([]);
+  const [dutyLogs, setDutyLogs] = useState([]);
+  const [citizens, setCitizens] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
 
   const [activeTab, setActiveTab] = useState('operacional');
   // Remove a preferência antiga de seleção de corporação, se existir.
@@ -239,7 +229,8 @@ export default function App() {
     roblox_nick: '',
     rp_name: '',
     rank_level: 1,
-    pin_code: '1234',
+    email: '',
+    password: '',
     status: 'Em Formação'
   });
   const [newAnnouncement, setNewAnnouncement] = useState({
@@ -279,17 +270,19 @@ export default function App() {
   }, [triggerReportNotification]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase || !currentUser) return;
+    let cancelled = false;
     (async () => {
       try {
         const [offRes, dutyRes, citRes, vehRes, annRes] = await Promise.all([
-          supabase.from('pm_officers').select('*').order('rank_level', { ascending: false }),
+          supabase.from('pm_officers').select(officerFields).order('rank_level', { ascending: false }),
           supabase.from('pm_duty_logs').select('*').order('started_at', { ascending: false }),
           supabase.from('pm_citizens').select('*').order('created_at', { ascending: false }),
           supabase.from('pm_vehicles').select('*').order('created_at', { ascending: false }),
           supabase.from('pm_announcements').select('*').order('created_at', { ascending: false }),
         ]);
-        if (offRes.data && offRes.data.length > 0) setOfficers(offRes.data);
+        if (cancelled) return;
+        if (offRes.data) setOfficers(offRes.data);
         if (dutyRes.data) setDutyLogs(dutyRes.data);
         if (citRes.data) setCitizens(citRes.data);
         if (vehRes.data) setVehicles(vehRes.data);
@@ -331,10 +324,11 @@ export default function App() {
     }, 3500);
 
     return () => {
+      cancelled = true;
       clearInterval(pollInterval);
       supabase.removeChannel(channel);
     };
-  }, [syncReportsLive, triggerReportNotification]);
+  }, [syncReportsLive, triggerReportNotification, currentUser]);
 
   const activeShift = useMemo(() => {
     if (!currentUser) return null;
@@ -355,40 +349,70 @@ export default function App() {
     return shiftFines.filter((f) => f.shiftId === activeShift.id);
   }, [shiftFines, activeShift]);
 
-  const handleLogin = (e) => {
+  useEffect(() => {
+    localStorage.removeItem('sigp_pantanoria_user');
+    if (!supabase) { setAuthReady(true); return; }
+    let alive = true;
+    let version = 0;
+    let timer;
+    const loadProfile = async (session, ticket) => {
+      if (!alive || ticket !== version) return;
+      if (!session?.user) {
+        setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return;
+      }
+      try {
+        const { data, error } = await supabase.from('pm_officers')
+          .select(officerFields).eq('auth_user_id', session.user.id).maybeSingle();
+        const { data: allowed } = await supabase.rpc('sigp_is_admin');
+        if (!alive || ticket !== version) return;
+        if (error || !data || !['Ativo', 'Em Formação'].includes(data.status)) {
+          setCurrentUser(null); setCanRecruit(false);
+          setLoginError('Conta sem vínculo funcional ativo na Polícia Militar.');
+          await supabase.auth.signOut({ scope: 'local' });
+          return;
+        }
+        setCurrentUser(data); setCanRecruit(allowed === true);
+        setActiveTab(data.rank_level >= 3 ? 'comando' : 'operacional');
+      } catch {
+        if (alive && ticket === version) {
+          setCurrentUser(null); setCanRecruit(false);
+          setLoginError('Não foi possível verificar a conta.');
+        }
+      } finally {
+        if (alive && ticket === version) setAuthReady(true);
+      }
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
+      const ticket = ++version;
+      clearTimeout(timer);
+      if (!session) { setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return; }
+      timer = setTimeout(() => loadProfile(session, ticket), 0);
+    });
+    return () => { alive = false; clearTimeout(timer); subscription.unsubscribe(); };
+  }, []);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
+    if (loginBusy.current) return;
     unlockAudioContext();
     setLoginError('');
-    const term = loginIdentifier.trim().toLowerCase();
-    const found = officers.find(
-      (o) =>
-        o.roblox_nick.toLowerCase() === term ||
-        o.badge_number.toLowerCase() === term ||
-        o.rp_name.toLowerCase() === term
-    );
-
-    if (!found) {
-      setLoginError('Matrícula ou Nick Roblox não encontrado no efetivo da Polícia Militar.');
-      return;
-    }
-    if (found.status === 'Suspenso' || found.status === 'Exonerado') {
-      setLoginError(`Acesso bloqueado: Situação funcional atual é "${found.status}". Procure o Alto Comando.`);
-      return;
-    }
-    if (found.pin_code !== loginPin.trim()) {
-      setLoginError('Senha / PIN funcional incorreto.');
-      return;
-    }
-
-    setCurrentUser(found);
-    localStorage.setItem('sigp_pantanoria_user', JSON.stringify(found));
-    setActiveTab(found.rank_level >= 3 ? 'comando' : 'operacional');
+    if (!supabase) { setLoginError('Supabase não configurado.'); return; }
+    loginBusy.current = true;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginIdentifier.trim(), password: loginPin,
+      });
+      if (error) setLoginError('E-mail ou senha inválidos, ou acesso indisponível.');
+      else setLoginPin('');
+    } catch { setLoginError('Falha de conexão. Tente novamente.'); }
+    finally { loginBusy.current = false; }
   };
 
-  const handleLogout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem('sigp_pantanoria_user');
-    setLoginPin('');
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) { alert('Não foi possível encerrar a sessão. Tente novamente.'); return; }
+    setCurrentUser(null); setCanRecruit(false); setLoginPin('');
   };
 
   const handleStartShift = async () => {
@@ -792,26 +816,21 @@ export default function App() {
 
   const handleAddOfficer = async (e) => {
     e.preventDefault();
-    if (!isHighCommand || !newOfficer.badge_number || !newOfficer.roblox_nick) return;
-    const rankObj = RANKS.find((r) => r.level === Number(newOfficer.rank_level)) || RANKS[4];
-    const payload = {
-      badge_number: newOfficer.badge_number.toUpperCase(),
-      roblox_nick: newOfficer.roblox_nick.trim(),
-      rp_name: newOfficer.rp_name.trim() || newOfficer.roblox_nick.trim(),
-      rank_level: rankObj.level,
-      rank_name: rankObj.name,
-      pin_code: newOfficer.pin_code || '1234',
-      status: newOfficer.status,
-      warnings: 0
-    };
-    const localItem = { id: crypto.randomUUID(), ...payload };
-    setOfficers((prev) => [...prev, localItem].sort((a, b) => b.rank_level - a.rank_level));
-    setNewOfficer({ badge_number: '', roblox_nick: '', rp_name: '', rank_level: 1, pin_code: '1234', status: 'Em Formação' });
-
-    if (isSupabaseConfigured && supabase) {
-      const { data } = await supabase.from('pm_officers').insert([payload]).select().single();
-      if (data) setOfficers((prev) => prev.map((o) => (o.id === localItem.id ? data : o)));
+    if (!canRecruit || !supabase) { alert('Cadastro exclusivo do administrador autorizado.'); return; }
+    if (!newOfficer.email || (newOfficer.password || '').length < 12) {
+      alert('Informe o e-mail e uma senha de pelo menos 12 caracteres.'); return;
     }
+    const { data, error } = await supabase.functions.invoke('create-pm-officer', {
+      body: { email: newOfficer.email, password: newOfficer.password,
+        badge_number: newOfficer.badge_number.trim().toUpperCase(),
+        roblox_nick: newOfficer.roblox_nick.trim(),
+        rp_name: newOfficer.rp_name.trim(), rank_level: Number(newOfficer.rank_level) }
+    });
+    if (error || !data?.success) { alert('Não foi possível cadastrar. Verifique os dados e a disponibilidade do serviço.'); return; }
+    setNewOfficer({ badge_number: '', roblox_nick: '', rp_name: '', rank_level: 1, email: '', password: '', status: 'Em Formação' });
+    const { data: list } = await supabase.from('pm_officers').select(officerFields).order('rank_level', { ascending: false });
+    if (list) setOfficers(list);
+    alert('Policial cadastrado com sucesso.');
   };
 
   const handleChangeOfficerRank = async (officer, delta) => {
@@ -936,6 +955,8 @@ export default function App() {
     [reports]
   );
 
+if (!authReady) return <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center">Verificando sessão...</div>;
+
 if (!currentUser) {
     return (
       <Login
@@ -945,10 +966,6 @@ if (!currentUser) {
         setLoginPin={setLoginPin}
         loginError={loginError}
         onSubmit={handleLogin}
-        onQuickFill={(id, pin) => {
-          setLoginIdentifier(id);
-          setLoginPin(pin);
-        }}
         isSupabaseConfigured={isSupabaseConfigured}
       />
     );
@@ -1038,6 +1055,7 @@ if (!currentUser) {
     cmdReviewNotesMap={cmdReviewNotesMap}
     setCmdReviewNotesMap={setCmdReviewNotesMap}
     handleReviewReport={handleReviewReport}
+    canRecruit={canRecruit}
     handleAddOfficer={handleAddOfficer}
     newOfficer={newOfficer}
     setNewOfficer={setNewOfficer}
