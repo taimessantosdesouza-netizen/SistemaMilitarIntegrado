@@ -182,7 +182,7 @@ export default function Header({
         {[
           { id: 'operacional', label: 'Ponto & Patrulha', Icon: Radio },
           { id: 'cad', label: 'Central de Despacho', Icon: RadioTower },
-          { id: 'mapa', label: 'Mapa Operacional', Icon: Map },
+          { id: 'mapa', label: 'Inteligência Criminal', Icon: Map },
           { id: 'infopen', label: 'INFOPEN', Icon: Users },
           { id: 'veiculos', label: 'RENAVAM', Icon: Car },
           { id: 'relatorios', label: 'Relatórios', Icon: FileText },
