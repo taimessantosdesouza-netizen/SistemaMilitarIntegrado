@@ -272,7 +272,7 @@ export default function Dashboard({
                     >
                       <option value="TODOS">Todos os Status</option>
                       <option value="EM_SERVICO">Em Serviço</option>
-                      <option value="ENCERRADO">Turnos Encerrados</option>
+                      <option value="FINALIZADO">Turnos Encerrados</option>
                     </select>
                   </div>
                 </div>

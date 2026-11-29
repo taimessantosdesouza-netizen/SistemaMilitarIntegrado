@@ -111,7 +111,7 @@ export default function Relatorios({
                       style={{ colorScheme: 'dark' }}
                       className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
                     >
-                      <option value="Código 1">Código 1 (Patrulha)</option>
+                      <option value="">Selecione o código</option><option value="Código 1">Código 1 (Patrulha)</option>
                       <option value="Código 2">Código 2 (Urgência)</option>
                       <option value="Código 3">Código 3 (Emergência / Fuga)</option>
                       <option value="Código 4">Código 4 (Tiroteio / Confronto)</option>
@@ -252,7 +252,7 @@ export default function Relatorios({
                       style={{ colorScheme: 'dark' }}
                       className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
                     >
-                      <option value="Preso">Preso</option>
+                      <option value="">Selecione o resultado</option><option value="Preso">Preso</option>
                       <option value="Abatido em Confronto">Abatido em Confronto</option>
                       <option value="Liberado após Averiguação">Liberado após Averiguação</option>
                       <option value="Suspeito Evadiu">Suspeito Evadiu</option>
