@@ -206,7 +206,8 @@ export default function App() {
 
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [newReport, setNewReport] = useState({
-    report_type: 'OCORRENCIA',
+    cad_call_id: '',
+      report_type: 'OCORRENCIA',
     vtr_prefix: 'VTR-01',
     location: 'Túnel de Brookmere',
     incident_code: 'Código 3',
@@ -643,6 +644,7 @@ export default function App() {
 
     const payload = {
       ...newReport,
+      cad_call_id: newReport.cad_call_id || null,
       location: newReport.location.trim(),
       involved_officers: newReport.involved_officers.trim(),
       involved_citizens: newReport.involved_citizens.trim(),
@@ -673,6 +675,7 @@ export default function App() {
     notifiedReportIdsRef.current.add(savedReport.id);
     setReports((prev) => [savedReport, ...prev.filter((item) => item.id !== savedReport.id)]);
     setNewReport({
+      cad_call_id: '',
       report_type: 'OCORRENCIA',
       vtr_prefix: 'VTR-01',
       location: 'Túnel de Brookmere',
