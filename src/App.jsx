@@ -181,24 +181,9 @@ export default function App() {
   const [shiftSummary, setShiftSummary] = useState('');
   const [nowTick, setNowTick] = useState(Date.now());
 
-  const [shiftFines, setShiftFines] = useState(() => {
-    try {
-      const saved = localStorage.getItem('sigp_pantanoria_shift_fines');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [fineTarget, setFineTarget] = useState('');
-  const [fineFeedback, setFineFeedback] = useState('');
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('sigp_pantanoria_shift_fines', JSON.stringify(shiftFines));
-    } catch {
-      // ignora erro de armazenamento local
-    }
-  }, [shiftFines]);
+  const shiftFines = useMemo(()=>[],[]);
+  const [fineTarget,setFineTarget]=useState('');
+  const [fineFeedback,setFineFeedback]=useState('');
 
   const [citizenSearch, setCitizenSearch] = useState('');
   const [newCitizen, setNewCitizen] = useState({ passport: '', rp_name: '', roblox_nick: '', phone: '', cnh_status: 'Válida', gun_license: false, wanted_status: 'Limpo' });
@@ -208,14 +193,14 @@ export default function App() {
   const [newReport, setNewReport] = useState({
     cad_call_id: '',
       report_type: 'OCORRENCIA',
-    vtr_prefix: 'VTR-01',
-    location: 'Túnel de Brookmere',
-    incident_code: 'Código 3',
+    vtr_prefix: '',
+    location: '',
+    incident_code: '',
     involved_officers: '',
     involved_citizens: '',
     description: '',
-    actions_taken: 'Abordagem e algemação',
-    outcome: 'Preso'
+    actions_taken: '',
+    outcome: ''
   });
   const [reportImage, setReportImage] = useState('');
   const [reportImageName, setReportImageName] = useState('');
@@ -248,9 +233,9 @@ export default function App() {
 
   const [selectedArticles, setSelectedArticles] = useState([]);
 
-  const isHighCommand = currentUser && currentUser.rank_level >= 3;
-  const isTopCommand = currentUser && currentUser.rank_level >= 4;
-  const isHighRank = currentUser && currentUser.rank_level >= 4;
+  const isHighCommand = currentUser && currentUser.status === 'Ativo' && currentUser.rank_level >= 4;
+  const isTopCommand = currentUser && currentUser.status === 'Ativo' && currentUser.rank_level >= 4 && canRecruit;
+  const isHighRank = currentUser && currentUser.status === 'Ativo' && currentUser.rank_level >= 4;
 
   useEffect(() => {
     const timer = setInterval(() => setNowTick(Date.now()), 1000);
@@ -279,7 +264,7 @@ export default function App() {
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase || !currentUser) return;
     let cancelled = false;
-    (async () => {
+    const refresh = async () => {
       try {
         const [offRes, dutyRes, citRes, vehRes, annRes] = await Promise.all([
           supabase.from('pm_officers').select(officerFields).order('rank_level', { ascending: false }),
@@ -289,7 +274,16 @@ export default function App() {
           supabase.from('pm_announcements').select('*').order('created_at', { ascending: false }),
         ]);
         if (cancelled) return;
-        if (offRes.data) setOfficers(offRes.data);
+        if (offRes.data) {
+          const {data:admin,error:adminError}=await supabase.rpc('sigp_is_admin');
+          if(cancelled)return;
+          setCanRecruit(!adminError && admin===true);
+          setOfficers(offRes.data);
+          const own=offRes.data.find(o=>o.id===currentUser.id);
+          if(!own || !['Ativo','Em Formação'].includes(own.status)) { await supabase.auth.signOut({scope:'local'}); return; }
+          setCurrentUser(prev=>prev && JSON.stringify(prev)!==JSON.stringify(own)?own:prev);
+          if(own.rank_level<4 || own.status!=='Ativo') setActiveTab(tab=>tab==='comando'?'operacional':tab);
+        }
         if (dutyRes.data) setDutyLogs(dutyRes.data);
         if (citRes.data) setCitizens(citRes.data);
         if (vehRes.data) setVehicles(vehRes.data);
@@ -298,7 +292,8 @@ export default function App() {
       } catch (err) {
         console.error('Erro ao sincronizar com Supabase:', err);
       }
-    })();
+    };
+    refresh();
 
     const channel = supabase
       .channel('pm_reports_realtime_alerts')
@@ -326,9 +321,9 @@ export default function App() {
 
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        syncReportsLive(true);
+        refresh();
       }
-    }, 3500);
+    }, 30000);
 
     return () => {
       cancelled = true;
@@ -341,7 +336,7 @@ export default function App() {
     if (!currentUser) return null;
     return dutyLogs.find(
       (log) =>
-        (log.officer_id === currentUser.id || log.officer_nick.toLowerCase() === currentUser.roblox_nick.toLowerCase()) &&
+        (log.officer_id === currentUser.id) &&
         log.status === 'EM_SERVICO'
     );
   }, [dutyLogs, currentUser]);
@@ -379,7 +374,7 @@ export default function App() {
           return;
         }
         setCurrentUser(data); setCanRecruit(allowed === true);
-        setActiveTab(data.rank_level >= 3 ? 'comando' : 'operacional');
+        setActiveTab(data.rank_level >= 4 ? 'comando' : 'operacional');
       } catch {
         if (alive && ticket === version) {
           setCurrentUser(null); setCanRecruit(false);
@@ -419,201 +414,52 @@ export default function App() {
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) { alert('Não foi possível encerrar a sessão. Tente novamente.'); return; }
-    setCurrentUser(null); setCanRecruit(false); setLoginPin('');
+    setCurrentUser(null); setCanRecruit(false); setLoginPin(''); setOfficers([]); setDutyLogs([]); setCitizens([]); setVehicles([]); setReports([]); setAnnouncements([]);
   };
 
+  const mutationLock = useRef(false);
+  const save = async (operation, apply) => {
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    try {
+      const {data,error} = await operation();
+      if(error || !data) throw error || new Error('Nenhum registro retornado.');
+      apply(data);
+    } catch(e) { window.alert('Operação não confirmada: '+e.message); }
+    finally { mutationLock.current = false; }
+  };
   const handleStartShift = async () => {
     if (!currentUser || activeShift) return;
-    const newLog = {
-      id: crypto.randomUUID(),
-      officer_id: currentUser.id,
-      officer_nick: currentUser.roblox_nick,
-      officer_rp_name: currentUser.rp_name,
-      officer_rank: currentUser.rank_name,
-      badge_number: currentUser.badge_number,
-      vtr_prefix: vtrPrefix,
-      patrol_area: patrolArea,
-      started_at: new Date().toISOString(),
-      ended_at: null,
-      duration_seconds: 0,
-      status: 'EM_SERVICO',
-      summary_notes: ''
-    };
-
-    setDutyLogs((prev) => [newLog, ...prev]);
-
-    if (isSupabaseConfigured && supabase) {
-      const { id, ...payload } = newLog;
-      const { data } = await supabase.from('pm_duty_logs').insert([payload]).select().single();
-      if (data) {
-        setDutyLogs((prev) => prev.map((item) => (item.id === newLog.id ? data : item)));
-        setShiftFines((prev) =>
-          prev.map((f) => (f.shiftId === newLog.id ? { ...f, shiftId: data.id } : f))
-        );
-      }
-    }
+    await save(() => supabase.from('pm_duty_logs').insert({officer_id:currentUser.id,officer_nick:currentUser.roblox_nick,officer_rp_name:currentUser.rp_name,officer_rank:currentUser.rank_name,badge_number:currentUser.badge_number,vtr_prefix:vtrPrefix,patrol_area:patrolArea,status:'EM_SERVICO'}).select().single(), data => setDutyLogs(prev=>[data,...prev.filter(x=>x.id!==data.id)]));
   };
 
   const handleRegisterShiftFine = async () => {
-    if (!currentUser || selectedArticles.length === 0) return;
-
-    if (!activeShift) {
-      setFineFeedback('Inicie o ponto em "Ponto & Patrulha" antes de registrar uma multa no turno.');
-      return;
-    }
-
-    const chosen = PENAL_ARTICLES.filter((a) => selectedArticles.includes(a.id));
-    const nowIso = new Date().toISOString();
-    const targetClean = fineTarget.trim();
-
-    const entries = chosen.map((art) => ({
-      id: crypto.randomUUID(),
-      shiftId: activeShift.id,
-      officerNick: currentUser.roblox_nick,
-      artCode: art.code,
-      artName: art.name,
-      fine: art.fine,
-      months: art.months,
-      target: targetClean || 'Não informado',
-      createdAt: nowIso,
-    }));
-
-    setShiftFines((prev) => [...entries, ...prev]);
-
-    let infopenMatchedName = '';
-    if (targetClean) {
-      const normalizedTarget = targetClean.toLowerCase();
-      const matchedCitizen = citizens.find(
-        (c) =>
-          normalizedTarget.includes(c.passport.toLowerCase()) ||
-          normalizedTarget.includes(c.rp_name.toLowerCase()) ||
-          (c.roblox_nick && normalizedTarget.includes(c.roblox_nick.toLowerCase()))
-      );
-
-      if (matchedCitizen) {
-        infopenMatchedName = matchedCitizen.rp_name;
-        const todayStr = new Date().toLocaleDateString('pt-BR');
-        const newCrimeRecords = chosen.map((art) => ({
-          date: todayStr,
-          crime: `Multa/Autuação: ${art.code} — ${art.name} ($${(art.fine ?? 0).toLocaleString()})`,
-          officer: `@${currentUser.roblox_nick}`,
-        }));
-        const updatedRecords = [...newCrimeRecords, ...(matchedCitizen.criminal_records || [])];
-
-        setCitizens((prev) =>
-          prev.map((c) => (c.id === matchedCitizen.id ? { ...c, criminal_records: updatedRecords } : c))
-        );
-
-        if (isSupabaseConfigured && supabase) {
-          await supabase
-            .from('pm_citizens')
-            .update({ criminal_records: updatedRecords })
-            .eq('id', matchedCitizen.id);
-        }
-      }
-    }
-
-    setFineTarget('');
-    setSelectedArticles([]);
-    setFineFeedback(
-      infopenMatchedName
-        ? `${entries.length} multa(s) vinculada(s) ao turno atual e averbada(s) no INFOPEN de ${infopenMatchedName}.`
-        : `${entries.length} multa(s) vinculada(s) ao turno atual. Entrarão nas observações ao encerrar o ponto.`
-    );
+    setFineFeedback('Autuações indisponíveis até a aprovação do Código Penal e persistência no servidor.');
   };
 
   const handleEndShift = async () => {
     if (!activeShift) return;
-    const endedAt = new Date().toISOString();
-    const durationSec = Math.max(
-      1,
-      Math.floor((new Date(endedAt).getTime() - new Date(activeShift.started_at).getTime()) / 1000)
-    );
-
-    const finesInThisShift = shiftFines.filter((f) => f.shiftId === activeShift.id);
-    const finesSummaryText =
-      finesInThisShift.length > 0
-        ? `Multas aplicadas (${finesInThisShift.length}): ` +
-          finesInThisShift
-            .map(
-              (f) =>
-                `${f.artCode} — ${f.artName} ($${f.fine.toLocaleString()} | Alvo: ${f.target})`
-            )
-            .join(' | ')
-        : '';
-
-    const manualNotes = shiftSummary.trim();
-    const combinedNotes =
-      [manualNotes, finesSummaryText].filter(Boolean).join(' • ') ||
-      'Patrulhamento concluído sem alterações extraordinárias.';
-
-    const updated = {
-      ...activeShift,
-      ended_at: endedAt,
-      duration_seconds: durationSec,
-      status: 'ENCERRADO',
-      summary_notes: combinedNotes
-    };
-
-    setDutyLogs((prev) => prev.map((item) => (item.id === activeShift.id ? updated : item)));
-    setShiftSummary('');
-    setFineFeedback('');
-
-    if (isSupabaseConfigured && supabase) {
-      await supabase
-        .from('pm_duty_logs')
-        .update({
-          ended_at: updated.ended_at,
-          duration_seconds: updated.duration_seconds,
-          status: 'ENCERRADO',
-          summary_notes: updated.summary_notes
-        })
-        .eq('id', activeShift.id);
-    }
+    await save(()=>supabase.from('pm_duty_logs').update({status:'FINALIZADO',summary_notes:shiftSummary.trim()}).eq('id',activeShift.id).eq('status','EM_SERVICO').select().single(),data=>{setDutyLogs(prev=>prev.map(x=>x.id===data.id?data:x));setShiftSummary('');setFineFeedback('');});
   };
 
-  const handleAddCitizen = async (e) => {
+  const handleAddCitizen = async e => {
     e.preventDefault();
-    if (!newCitizen.passport || !newCitizen.rp_name) return;
-    const payload = {
-      ...newCitizen,
-      passport: newCitizen.passport.toUpperCase(),
-      criminal_records: []
-    };
-    const localItem = { id: crypto.randomUUID(), ...payload };
-    setCitizens((prev) => [localItem, ...prev]);
-    setNewCitizen({ passport: '', rp_name: '', roblox_nick: '', phone: '', cnh_status: 'Válida', gun_license: false, wanted_status: 'Limpo' });
-
-    if (isSupabaseConfigured && supabase) {
-      const { data } = await supabase.from('pm_citizens').insert([payload]).select().single();
-      if (data) setCitizens((prev) => prev.map((c) => (c.id === localItem.id ? data : c)));
-    }
+    if (!newCitizen.passport.trim() || !newCitizen.rp_name.trim()) return;
+    await save(()=>supabase.from('pm_citizens').insert({...newCitizen,passport:newCitizen.passport.trim().toUpperCase(),criminal_records:[]}).select().single(),data=>{setCitizens(prev=>[data,...prev]);setNewCitizen({passport:'',rp_name:'',roblox_nick:'',phone:'',cnh_status:'Válida',gun_license:false,wanted_status:'Limpo'});});
   };
 
-  const handleUpdateCitizenStatus = async (citizen, newStatus) => {
-    setCitizens((prev) => prev.map((c) => (c.id === citizen.id ? { ...c, wanted_status: newStatus } : c)));
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('pm_citizens').update({ wanted_status: newStatus }).eq('id', citizen.id);
-    }
+  const handleUpdateCitizenStatus = async (citizen,newStatus) => {
+    await save(()=>supabase.from('pm_citizens').update({wanted_status:newStatus}).eq('id',citizen.id).select().single(),data=>setCitizens(prev=>prev.map(x=>x.id===data.id?data:x)));
   };
 
-  const handleAddCrimeRecord = async (citizen) => {
-    const crimeText = (crimeInput[citizen.id] || '').trim();
-    if (!crimeText) return;
-    const newRecord = {
-      date: new Date().toLocaleDateString('pt-BR'),
-      crime: crimeText,
-      officer: `@${currentUser.roblox_nick}`
-    };
-    const updatedRecords = [newRecord, ...(citizen.criminal_records || [])];
-    setCitizens((prev) =>
-      prev.map((c) => (c.id === citizen.id ? { ...c, criminal_records: updatedRecords } : c))
-    );
-    setCrimeInput((prev) => ({ ...prev, [citizen.id]: '' }));
-
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('pm_citizens').update({ criminal_records: updatedRecords }).eq('id', citizen.id);
-    }
+  const handleAddCrimeRecord = async citizen => {
+    const crime=(crimeInput[citizen.id]||'').trim(); if(!crime) return;
+    await save(async()=>{
+      const {data,error}=await supabase.from('pm_citizens').select('criminal_records').eq('id',citizen.id).single(); if(error) throw error;
+      let query=supabase.from('pm_citizens').update({criminal_records:[{date:new Date().toLocaleDateString('pt-BR'),crime,officer:`@${currentUser.roblox_nick}`},...(data.criminal_records||[])]}).eq('id',citizen.id);
+      query=data.criminal_records===null?query.is('criminal_records',null):query.eq('criminal_records',JSON.stringify(data.criminal_records));
+      return query.select().single();
+    },data=>{setCitizens(prev=>prev.map(x=>x.id===data.id?data:x));setCrimeInput(prev=>({...prev,[citizen.id]:''}));});
   };
 
   const handleAddReport = async (e) => {
@@ -623,6 +469,8 @@ export default function App() {
     const requiredFields = [
       ['Local da ocorrência', newReport.location],
       ['Descrição', newReport.description],
+      ['Código', newReport.incident_code],
+      ['Resultado', newReport.outcome],
     ];
     const missingField = requiredFields.find(([, value]) => !String(value || '').trim());
     if (missingField) {
@@ -677,14 +525,14 @@ export default function App() {
     setNewReport({
       cad_call_id: '',
       report_type: 'OCORRENCIA',
-      vtr_prefix: 'VTR-01',
-      location: 'Túnel de Brookmere',
-      incident_code: 'Código 3',
+      vtr_prefix: '',
+      location: '',
+      incident_code: '',
       involved_officers: '',
       involved_citizens: '',
       description: '',
-      actions_taken: 'Abordagem e algemação',
-      outcome: 'Preso'
+      actions_taken: '',
+      outcome: ''
     });
     setReportImage('');
     setReportImageName('');
@@ -720,7 +568,7 @@ export default function App() {
     };
 
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('pm_reports').update(updatedFields).eq('id', report.id);
+      const { error } = await supabase.from('pm_reports').update(updatedFields).eq('id', report.id).select('id').single();
       if (error) {
         console.error('Falha ao atualizar parecer:', error);
         window.alert(`Não foi possível registrar a avaliação. ${error.message || ''}`);
@@ -734,7 +582,7 @@ export default function App() {
     const isAuthor =
       currentUser &&
       report.author_nick.toLowerCase() === currentUser.roblox_nick.toLowerCase();
-    if (!isHighRank && !isAuthor) return;
+    if (!canRecruit) { window.alert('Exclusão restrita à administração.'); return; }
 
     const confirmed = window.confirm(
       `Apagar permanentemente o relatório de @${report.author_nick} em "${report.location}"?`
@@ -742,7 +590,7 @@ export default function App() {
     if (!confirmed) return;
 
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('pm_reports').delete().eq('id', report.id);
+      const { error } = await supabase.from('pm_reports').delete().eq('id', report.id).select('id').single();
       if (error) {
         console.error('Falha ao apagar relatório:', error);
         window.alert(`Não foi possível apagar o relatório. ${error.message || ''}`);
@@ -824,60 +672,25 @@ export default function App() {
     alert('Policial cadastrado com sucesso.');
   };
 
-  const handleChangeOfficerRank = async (officer, delta) => {
-    if (!isTopCommand) return;
-    const nextLevel = Math.min(5, Math.max(1, officer.rank_level + delta));
-    const rankObj = RANKS.find((r) => r.level === nextLevel);
-    if (!rankObj) return;
-
-    setOfficers((prev) =>
-      prev
-        .map((o) => (o.id === officer.id ? { ...o, rank_level: nextLevel, rank_name: rankObj.name } : o))
-        .sort((a, b) => b.rank_level - a.rank_level)
-    );
-
-    if (isSupabaseConfigured && supabase) {
-      await supabase
-        .from('pm_officers')
-        .update({ rank_level: nextLevel, rank_name: rankObj.name })
-        .eq('id', officer.id);
-    }
+  const handleChangeOfficerRank = async (officer,delta) => {
+    if (!canRecruit || officer.id===currentUser.id || officer.rank_level===5) return;
+    const ranks=RANKS.filter(r=>r.level<5); const i=ranks.findIndex(r=>r.level===officer.rank_level); const rank=ranks[i+delta]; if(i<0||!rank)return;
+    await save(()=>supabase.from('pm_officers').update({rank_level:rank.level,rank_name:rank.name}).eq('id',officer.id).eq('rank_level',officer.rank_level).select(officerFields).single(),data=>setOfficers(prev=>prev.map(x=>x.id===data.id?data:x)));
   };
 
-  const handleToggleOfficerWarning = async (officer, delta) => {
-    if (!isHighCommand) return;
-    const nextWarnings = Math.max(0, (officer.warnings || 0) + delta);
-    setOfficers((prev) => prev.map((o) => (o.id === officer.id ? { ...o, warnings: nextWarnings } : o)));
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('pm_officers').update({ warnings: nextWarnings }).eq('id', officer.id);
-    }
+  const handleToggleOfficerWarning = async (officer,delta) => {
+    if(!canRecruit || officer.id===currentUser.id)return;
+    await save(()=>supabase.from('pm_officers').update({warnings:Math.max(0,(officer.warnings||0)+delta)}).eq('id',officer.id).eq('warnings',officer.warnings||0).select(officerFields).single(),data=>setOfficers(prev=>prev.map(x=>x.id===data.id?data:x)));
   };
 
-  const handleUpdateOfficerStatus = async (officer, status) => {
-    if (!isTopCommand) return;
-    setOfficers((prev) => prev.map((o) => (o.id === officer.id ? { ...o, status } : o)));
-    if (isSupabaseConfigured && supabase) {
-      await supabase.from('pm_officers').update({ status }).eq('id', officer.id);
-    }
+  const handleUpdateOfficerStatus = async (officer,status) => {
+    if(!canRecruit || officer.id===currentUser.id || officer.rank_level===5)return;
+    await save(()=>supabase.from('pm_officers').update({status}).eq('id',officer.id).select(officerFields).single(),data=>setOfficers(prev=>prev.map(x=>x.id===data.id?data:x)));
   };
 
-  const handleAddAnnouncement = async (e) => {
-    e.preventDefault();
-    if (!isHighCommand || !newAnnouncement.title || !newAnnouncement.content) return;
-    const payload = {
-      ...newAnnouncement,
-      author_nick: currentUser.roblox_nick,
-      created_at: new Date().toISOString()
-    };
-    const localItem = { id: crypto.randomUUID(), ...payload };
-    setAnnouncements((prev) => [localItem, ...prev]);
-    setNewAnnouncement({ title: '', category: 'COMUNICADO', content: '' });
-
-    if (isSupabaseConfigured && supabase) {
-      const { id, ...dbPayload } = localItem;
-      const { data } = await supabase.from('pm_announcements').insert([dbPayload]).select().single();
-      if (data) setAnnouncements((prev) => prev.map((a) => (a.id === localItem.id ? data : a)));
-    }
+  const handleAddAnnouncement = async e => {
+    e.preventDefault(); if(!isHighCommand||!newAnnouncement.title.trim()||!newAnnouncement.content.trim())return;
+    await save(()=>supabase.from('pm_announcements').insert({...newAnnouncement,author_nick:currentUser.roblox_nick}).select().single(),data=>{setAnnouncements(prev=>[data,...prev]);setNewAnnouncement({title:'',category:'COMUNICADO',content:''});});
   };
 
   const handleDeleteAnnouncement = async (announcement) => {
@@ -889,7 +702,7 @@ export default function App() {
     if (!confirmed) return;
 
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('pm_announcements').delete().eq('id', announcement.id);
+      const { error } = await supabase.from('pm_announcements').delete().eq('id', announcement.id).select('id').single();
       if (error) {
         console.error('Falha ao apagar comunicado:', error);
         window.alert(`Não foi possível apagar o comunicado. ${error.message || ''}`);
@@ -926,7 +739,7 @@ export default function App() {
   const filteredDutyLogs = useMemo(() => {
     return dutyLogs.filter((log) => {
       if (dutyFilterOfficer !== 'TODOS' && log.officer_nick !== dutyFilterOfficer) return false;
-      if (dutyFilterStatus !== 'TODOS' && log.status !== dutyFilterStatus) return false;
+      if (dutyFilterStatus !== 'TODOS' && (log.status==='ENCERRADO'?'FINALIZADO':log.status) !== dutyFilterStatus) return false;
       return true;
     });
   }, [dutyLogs, dutyFilterOfficer, dutyFilterStatus]);
