@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import { Check, Copy, FileText, Trash2 } from 'lucide-react';
 import { formatDateTime } from '../utils/formatters';
 
@@ -29,6 +30,27 @@ export default function Relatorios({
   setReviewNotesMap,
   handleReviewReport
 }) {
+  const [cadCalls, setCadCalls] = useState([]);
+  const [cadError, setCadError] = useState('');
+  const [cadLoading, setCadLoading] = useState(true);
+  const officerId = currentUser?.id;
+  const high = currentUser?.rank_level >= 4 && currentUser?.status === 'Ativo';
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      if (!supabase || !officerId) { if (alive) setCadLoading(false); return; }
+      let query = supabase.from('pm_cad_calls').select('id,call_number,title,location,assigned_vtr,crime_type,status,created_by,assigned_officer_id').neq('status','CANCELADA').order('created_at',{ascending:false});
+      if (!high) query = query.or(`created_by.eq.${officerId},assigned_officer_id.eq.${officerId}`);
+      const {data,error} = await query;
+      if (!alive) return;
+      setCadLoading(false);
+      setCadError(error ? error.message : '');
+      if (!error) setCadCalls(data || []);
+    }
+    load();
+    return () => { alive = false; };
+  }, [officerId, high]);
+  const selectedCall = cadCalls.find(c => c.id === newReport.cad_call_id);
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-r from-blue-950/80 via-slate-900/90 to-slate-950/90 p-5 shadow-[0_0_30px_rgba(37,99,235,0.12)]">
@@ -63,6 +85,22 @@ export default function Relatorios({
                     <option value="APOIO">Apoio operacional</option>
                     <option value="OUTRO">Outro registro</option>
                   </select>
+                </div>
+                <div className="rounded-lg border border-blue-500/30 bg-blue-950/20 p-3 space-y-2">
+                  <label htmlFor="cad-report-link" className="block text-blue-300 font-semibold">Ocorrência vinculada (CAD)</label>
+                  <select id="cad-report-link" value={newReport.cad_call_id || ''} disabled={cadLoading}
+                    onChange={e => {
+                      const id = e.target.value;
+                      const call = cadCalls.find(c => c.id === id);
+                      setNewReport(prev => ({...prev, cad_call_id:id, ...(call ? {location:call.location || prev.location, vtr_prefix:call.assigned_vtr || prev.vtr_prefix} : {})}));
+                    }} className="w-full bg-slate-950 border border-blue-500/20 rounded-lg px-2 py-2 text-white">
+                    <option value="">{cadLoading ? 'Carregando ocorrências...' : 'Sem vínculo (opcional)'}</option>
+                    {newReport.cad_call_id && !selectedCall && <option value={newReport.cad_call_id}>Vínculo anterior — confira a disponibilidade</option>}
+                    {cadCalls.map(c => <option key={c.id} value={c.id}>CAD-{c.call_number} — {c.title}</option>)}
+                  </select>
+                  {cadError && <p role="alert" className="text-amber-300">Não foi possível consultar o CAD: {cadError}</p>}
+                  {selectedCall && <div className="text-slate-300 space-y-1"><p>{selectedCall.location}</p><p>Natureza: {selectedCall.crime_type?.replaceAll('_',' ') || 'Não classificada'} · {selectedCall.status.replaceAll('_',' ')}</p></div>}
+                  <p className="text-slate-400">O vínculo não é obrigatório. Confira os dados preenchidos antes de salvar.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -332,6 +370,7 @@ export default function Relatorios({
                           </span>
                           <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-bold">{({ OCORRENCIA: 'OCORRÊNCIA', ABORDAGEM: 'ABORDAGEM', PERSEGUICAO: 'PERSEGUIÇÃO', APREENSAO: 'APREENSÃO', APOIO: 'APOIO', OUTRO: 'OUTRO' })[rep.report_type] || 'OCORRÊNCIA'}</span>
                           <span className="font-bold text-white text-sm">{rep.location}</span>
+                          {rep.cad_call_id && <span className="rounded bg-blue-950 px-2 py-1 text-blue-300 text-xs">{cadCalls.find(c => c.id === rep.cad_call_id) ? `CAD-${cadCalls.find(c => c.id === rep.cad_call_id).call_number}` : 'Vinculado ao CAD'}</span>}
                         </div>
 
                         <div className="flex items-center gap-2">
