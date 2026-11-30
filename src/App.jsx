@@ -462,8 +462,30 @@ export default function App() {
     },data=>{setCitizens(prev=>prev.map(x=>x.id===data.id?data:x));setCrimeInput(prev=>({...prev,[citizen.id]:''}));});
   };
 
+  const reportImportLock = useRef(false);
+  const importReportFromCad = async (id) => {
+    if (reportImportLock.current) return false;
+    if (!supabase || !currentUser?.id) return false;
+    if ((newReport.description || newReport.actions_taken || newReport.outcome || newReport.location || newReport.involved_citizens || newReport.involved_officers || reportImage) && !window.confirm('Substituir os dados do relatório atual pelos dados do CAD?')) return false;
+    reportImportLock.current = true;
+    try {
+      const {data,error} = await supabase.rpc('sigp_report_from_cad', {p_call_id:id});
+      if (error || !data) throw error || new Error('Dados indisponíveis.');
+      if (currentUserRef.current?.id !== currentUser.id) return false;
+      const fields = ['vtr_prefix','location','incident_code','description','outcome','involved_officers','involved_citizens','actions_taken'];
+      setNewReport(prev => ({...prev, cad_call_id:data.cad_call_id, ...Object.fromEntries(fields.map(k=>[k,String(data[k] ?? '')]))}));
+      setReportImage(''); setReportImageName(''); setCropZoom(1);
+      setActiveTab('relatorios');
+      return true;
+    } catch (error) {
+      window.alert('Não foi possível importar o CAD: '+error.message);
+      return false;
+    } finally { reportImportLock.current = false; }
+  };
+
   const handleAddReport = async (e) => {
     e.preventDefault();
+    if (reportImportLock.current) return;
     unlockAudioContext();
 
     const requiredFields = [
@@ -514,7 +536,7 @@ export default function App() {
       const { data, error } = await supabase.from('pm_reports').insert([payload]).select().single();
       if (error || !data) {
         console.error('Falha ao salvar relatório:', error);
-        window.alert(`Não foi possível salvar o relatório no banco de dados. Seus dados continuam no formulário. ${error?.message || ''}`);
+        window.alert(error?.code === '23505' && error?.message?.includes('pm_unique_report_per_cad_author_type') ? 'Já existe um relatório deste tipo, deste autor, para este CAD. Seus dados continuam no formulário.' : `Não foi possível salvar o relatório no banco de dados. Seus dados continuam no formulário. ${error?.message || ''}`);
         return;
       }
       savedReport = data;
@@ -867,7 +889,7 @@ if (!currentUser) {
 )}
        
 {activeTab === 'cad' && (
-  <CAD currentUser={currentUser} officers={officers} onOpenMap={call => { setMapCall(call); setActiveTab('mapa'); }} />
+  <CAD onGenerateReport={importReportFromCad} currentUser={currentUser} officers={officers} onOpenMap={call => { setMapCall(call); setActiveTab('mapa'); }} />
 )}
 
 {activeTab === 'mapa' && (
@@ -929,6 +951,7 @@ if (!currentUser) {
         
 {activeTab === 'relatorios' && (
   <Relatorios
+    importReportFromCad={importReportFromCad}
     handleAddReport={handleAddReport}
     newReport={newReport}
     setNewReport={setNewReport}
