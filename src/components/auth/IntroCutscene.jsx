@@ -64,7 +64,7 @@ export default function IntroCutscene({ onFinish }) {
 
       <div className="absolute inset-0 pointer-events-none">
   <img
-    src="/gvcr.png"
+    src="/saopaulo.webp"
     alt=""
     className="w-full h-full object-cover opacity-20"
   />
@@ -72,7 +72,7 @@ export default function IntroCutscene({ onFinish }) {
 </div>
 
       <div className="absolute top-6 left-6 text-xs font-mono tracking-widest text-blue-400">
-        SIGP // CAPITAL VILLE
+        SIGP // SÃO PAULO
       </div>
 
       <div className="relative intro-reveal flex flex-col items-center px-6 text-center">
@@ -89,8 +89,8 @@ export default function IntroCutscene({ onFinish }) {
 
           {progress < 40 ? (
   <img
-    src="/gvcr.png"
-    alt="GVCR"
+    src="/saopaulo.webp"
+    alt="São Paulo Roleplay"
     className="w-32 h-32 object-cover rounded-2xl intro-reveal shadow-[0_0_40px_#2563eb]"
   />
 ) : (
@@ -107,7 +107,7 @@ export default function IntroCutscene({ onFinish }) {
         </h1>
 
         <h2 className="text-lg md:text-2xl text-slate-400 tracking-[0.3em] mt-3">
-          CAPITAL VILLE
+          SÃO PAULO
         </h2>
 
         <p className="mt-5 text-sm text-slate-500">
@@ -142,7 +142,7 @@ export default function IntroCutscene({ onFinish }) {
       </button>
 
       <div className="absolute bottom-6 left-6 text-[10px] font-mono text-slate-600">
-        SIGP • CAPITAL VILLE RP
+        SIGP • SÃO PAULO ROLEPLAY
       </div>
 
     </div>

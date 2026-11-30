@@ -22,7 +22,7 @@ export default function LoginForm({ loginIdentifier, setLoginIdentifier, loginPi
       <section className="relative overflow-hidden bg-slate-950 p-7 sm:p-12 flex flex-col justify-between gap-10 border-b md:border-b-0 md:border-r border-slate-800">
         <div aria-hidden="true" className="absolute inset-0 opacity-20 pointer-events-none" style={{backgroundImage:'linear-gradient(#1e3a8a 1px, transparent 1px), linear-gradient(90deg, #1e3a8a 1px, transparent 1px)',backgroundSize:'45px 45px',maskImage:'linear-gradient(to bottom, black, transparent)'}} />
         <div aria-hidden="true" className="absolute top-0 right-0 w-72 h-72 bg-blue-600/20 blur-3xl rounded-full pointer-events-none" />
-        <div className="relative text-xs font-mono tracking-widest text-blue-400">SIGP // CAPITAL VILLE</div>
+        <div className="relative text-xs font-mono tracking-widest text-blue-400">SIGP // SÃO PAULO</div>
         <div className="relative flex flex-col items-center text-center">
           <div aria-hidden="true" className="relative w-44 h-44 flex items-center justify-center mb-7">
             <div className="absolute inset-0 rounded-full border border-blue-500/20" />
@@ -30,14 +30,14 @@ export default function LoginForm({ loginIdentifier, setLoginIdentifier, loginPi
             <div className="absolute inset-8 rounded-full border border-blue-500/40" />
             <div className="absolute inset-0 rounded-full border-t-2 border-blue-400 sigp-radar" />
            <img
-  src="/gvcr.png"
-  alt="GVCR Capital Ville"
+  src="/saopaulo.webp"
+  alt="São Paulo Roleplay"
   className="w-24 h-24 object-cover rounded-full border-2 border-blue-400/50 shadow-[0_0_30px_#2563eb]"
 />
           </div>
           <div className="flex items-center gap-2 text-xs font-mono tracking-[0.25em] text-blue-400 mb-4"><Radio className="w-4 h-4 motion-safe:animate-pulse" /> REDE OPERACIONAL</div>
           <h1 className="text-3xl sm:text-4xl font-black tracking-wider text-white">POLÍCIA MILITAR</h1>
-          <h2 className="mt-3 text-lg tracking-[0.3em] text-slate-400">CAPITAL VILLE</h2>
+          <h2 className="mt-3 text-lg tracking-[0.3em] text-slate-400">DO ESTADO DE SÃO PAULO</h2>
           <p className="mt-5 text-sm text-slate-500">Sistema Integrado de Gestão Policial</p>
         </div>
         <div className="relative border-t border-slate-800 pt-5 flex items-center gap-3">
@@ -55,7 +55,7 @@ export default function LoginForm({ loginIdentifier, setLoginIdentifier, loginPi
           <button type="submit" className="group w-full flex items-center justify-center gap-3 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-[0.99] transition py-4 font-bold text-white shadow-lg shadow-blue-950/50 focus-visible:ring-2 focus-visible:ring-blue-400"><KeyRound className="w-4 h-4" /> Acessar terminal <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" /></button>
         </form>
         <div className="mt-8 pt-5 border-t border-slate-800 text-xs text-slate-400 leading-relaxed">Acesso destinado ao efetivo autorizado. Em caso de dificuldade com suas credenciais, procure o Alto Comando.</div>
-        <div className="mt-5 text-[11px] text-slate-500">SIGP • Capital Ville RP</div>
+        <div className="mt-5 text-[11px] text-slate-500">SIGP • São Paulo Roleplay</div>
       </section>
     </div>
   );
