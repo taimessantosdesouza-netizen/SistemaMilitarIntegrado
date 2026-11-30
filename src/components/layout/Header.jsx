@@ -44,16 +44,16 @@ export default function Header({
       <div className="relative max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-xl bg-blue-600/20 border border-blue-400/60 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_0_22px_#2563eb66]">
-            <img src="/gvcr.png" alt="GVCR" className="w-full h-full object-cover" />
+            <img src="/saopaulo.webp" alt="São Paulo Roleplay" className="w-full h-full object-cover" />
           </div>
 
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-white tracking-wide text-base">
-                SIGP CAPITAL VILLE
+                SIGP SÃO PAULO
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                GVCR • RP MILITAR
+                PMESP • ROLEPLAY
               </span>
             </div>
 
