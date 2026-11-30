@@ -1,3 +1,4 @@
+import OperationalStatus from '../components/dashboard/OperationalStatus';
 import React, { useState } from 'react';
 import { ShieldAlert, FolderOpen, Folder, ChevronUp, ChevronDown, Check, Copy, Trash2, Plus } from 'lucide-react';
 const RECRUIT_RANKS = [{ level: 1, name: "Recruta" }, { level: 2, name: "Policial Militar" }, { level: 4, name: "Subcomandante" }];
@@ -43,6 +44,7 @@ export default function AltoComando({
         </nav>
       </div>
       {tab==='overview' && <div className="space-y-4">
+<OperationalStatus currentUser={currentUser}/>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[[activeShiftsAll.length,'Em serviço','text-emerald-400'],[officers.length,'Efetivo total','text-blue-400'],[pendingReportsCount,'Relatórios pendentes','text-amber-400']].map(([count,label,color]) => <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/80 p-5"><p className="text-sm text-slate-400">{label}</p><p className={`text-3xl font-bold mt-2 ${color}`}>{count}</p></div>)}
         </div>
