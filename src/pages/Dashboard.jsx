@@ -1,3 +1,4 @@
+import OperationalStatus from '../components/dashboard/OperationalStatus';
 import React from 'react';
 import { Radio, CheckCircle2, Clock, Check, Copy, Activity } from 'lucide-react';
 import { formatDuration, formatDateTime } from '../utils/formatters';
@@ -48,7 +49,8 @@ export default function Dashboard({
                 </div>
               </div>
             </section>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <OperationalStatus currentUser={currentUser}/>
+<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-sm border border-blue-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-6 space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
