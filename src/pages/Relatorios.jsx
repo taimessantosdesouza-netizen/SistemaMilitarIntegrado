@@ -31,6 +31,11 @@ export default function Relatorios({
   setReviewNotesMap,
   handleReviewReport
 }) {
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [expanded, setExpanded] = useState({});
+  const [sort, setSort] = useState("recent");
   const [cadCalls, setCadCalls] = useState([]);
   const [cadError, setCadError] = useState('');
   const [cadLoading, setCadLoading] = useState(true);
@@ -53,32 +58,50 @@ export default function Relatorios({
     return () => { alive = false; };
   }, [officerId, high]);
   const selectedCall = cadCalls.find(c => c.id === newReport.cad_call_id);
+  const own = r => (r.author_nick || '').toLowerCase() === (currentUser?.roblox_nick || '').toLowerCase();
+  const visible = reports.filter(r => (isHighRank || own(r)) && (!mine || own(r)));
+  const filtered = visible.filter(r => {
+    const query = reportSearch.trim().toLocaleLowerCase('pt-BR');
+    return (reportFilterStatus === 'TODOS' || (r.review_status || 'PENDENTE') === reportFilterStatus) && (reportFilterType === 'TODOS' || (r.report_type || 'OCORRENCIA') === reportFilterType) && (!query || [r.location,r.author_nick,r.author_rank,r.involved_officers,r.involved_citizens,r.description,r.incident_code,r.vtr_prefix,r.actions_taken,r.outcome,r.report_type].join(' ').toLocaleLowerCase('pt-BR').includes(query));
+  }).sort((a,b) => (sort === 'old' ? 1 : -1) * (new Date(a.created_at)-new Date(b.created_at)));
+  const submit = async e => {
+    e.preventDefault();
+    if (saving || importing) return;
+    setSaving(true);
+    try { submitted.current = true; await handleAddReport(e); } finally { setSaving(false); }
+  };
+  useEffect(() => {
+    if (creating && !saving && !newReport.description && !newReport.location && !newReport.incident_code && !newReport.outcome && submitted.current) { setCreating(false); submitted.current = false; }
+  }, [creating,saving,newReport]);
+  const submitted = React.useRef(false);
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-r from-blue-950/80 via-slate-900/90 to-slate-950/90 p-5 shadow-[0_0_30px_rgba(37,99,235,0.12)]">
-        <div className="relative flex items-center gap-4">
+        <div className="relative flex flex-wrap items-center gap-4">
           <div className="w-16 h-16 shrink-0 rounded-xl bg-blue-500/10 border border-blue-400/40 flex items-center justify-center shadow-lg shadow-blue-950/40"><FileText className="w-8 h-8 text-blue-400" aria-hidden="true" /></div>
           <div>
             <p className="text-[10px] font-mono tracking-widest text-blue-400">SIGP / ARQUIVO OPERACIONAL</p>
             <h1 className="text-2xl font-extrabold text-white">Relatórios operacionais</h1>
             <p className="text-xs text-slate-400 mt-1">Registro, consulta e acompanhamento de ocorrências</p>
           </div>
+          <button type="button" onClick={() => { submitted.current = false; setCreating(v => !v); }} disabled={saving || importing} className="ml-auto rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-3 font-bold text-white">{creating ? 'Voltar à consulta' : '+ Novo relatório'}</button>
         </div>
       </section>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="space-y-5">
+          {creating ? (
             <div className="bg-slate-900/80 backdrop-blur-sm border border-blue-500/20 shadow-lg shadow-blue-950/20 rounded-2xl p-5 h-fit">
               <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
                 <FileText className="w-5 h-5 text-blue-400" />
-                Lavrar Relatório Pós-Ocorrência
+                Novo relatório • Dados da ocorrência
               </h2>
-              <form onSubmit={handleAddReport} className="space-y-3 text-xs">
+              <form onSubmit={submit} className="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
                 <div>
                   <label className="block text-slate-400 mb-1">Natureza do registro</label>
                   <select
                     value={newReport.report_type}
                     onChange={(e) => setNewReport({ ...newReport, report_type: e.target.value })}
                     style={{ colorScheme: 'dark' }}
-                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
+                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                   >
                     <option value="OCORRENCIA">Ocorrência policial</option>
                     <option value="ABORDAGEM">Abordagem</option>
@@ -88,7 +111,7 @@ export default function Relatorios({
                     <option value="OUTRO">Outro registro</option>
                   </select>
                 </div>
-                <div className="rounded-lg border border-blue-500/30 bg-blue-950/20 p-3 space-y-2">
+                <div className="md:col-span-2 rounded-lg border border-blue-500/30 bg-blue-950/20 p-4 space-y-2">
                   <label htmlFor="cad-report-link" className="block text-blue-300 font-semibold">Ocorrência vinculada (CAD)</label>
                   <select id="cad-report-link" value={newReport.cad_call_id || ''} disabled={cadLoading || importing}
                     onChange={async e => {
@@ -101,7 +124,7 @@ export default function Relatorios({
                       }
                       setImporting(true);
                       try { await importReportFromCad(id); } finally { setImporting(false); }
-                    }} className="w-full bg-slate-950 border border-blue-500/20 rounded-lg px-2 py-2 text-white">
+                    }} className="w-full bg-slate-950 border border-blue-500/20 rounded-lg px-3 py-3 text-white">
                     <option value="">{cadLoading ? 'Carregando ocorrências...' : 'Sem vínculo (opcional)'}</option>
                     {newReport.cad_call_id && !selectedCall && <option value={newReport.cad_call_id}>Vínculo anterior — confira a disponibilidade</option>}
                     {cadCalls.map(c => <option key={c.id} value={c.id}>CAD-{c.call_number} — {c.title}</option>)}
@@ -110,14 +133,14 @@ export default function Relatorios({
                   {selectedCall && <div className="text-slate-300 space-y-1"><p>{selectedCall.location}</p><p>Natureza: {selectedCall.crime_type?.replaceAll('_',' ') || 'Não classificada'} · {selectedCall.status.replaceAll('_',' ')}</p></div>}
                   <p className="text-slate-400">Selecione uma ocorrência finalizada para importar os dados. Revise antes de enviar.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-slate-400 mb-1">Código / Tipo</label>
                     <select
                       value={newReport.incident_code}
                       onChange={(e) => setNewReport({ ...newReport, incident_code: e.target.value })}
                       style={{ colorScheme: 'dark' }}
-                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
+                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                     >
                       <option value="">Selecione o código</option>{newReport.incident_code && !["Código 1","Código 2","Código 3","Código 4"].includes(newReport.incident_code) && <option value={newReport.incident_code}>{newReport.incident_code}</option>}<option value="Código 1">Código 1 (Patrulha)</option>
                       <option value="Código 2">Código 2 (Urgência)</option>
@@ -131,7 +154,7 @@ export default function Relatorios({
                       type="text"
                       value={newReport.vtr_prefix}
                       onChange={(e) => setNewReport({ ...newReport, vtr_prefix: e.target.value })}
-                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-2 text-white"
+                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                     />
                   </div>
                 </div>
@@ -144,7 +167,7 @@ export default function Relatorios({
                     placeholder="Ex: Túnel de Brookmere, GV e Horton..."
                     value={newReport.location}
                     onChange={(e) => setNewReport({ ...newReport, location: e.target.value })}
-                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-2 text-white"
+                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                   />
                 </div>
 
@@ -155,7 +178,7 @@ export default function Relatorios({
                     placeholder="Ex: @Krustelles_22 @wyzontheradar"
                     value={newReport.involved_officers}
                     onChange={(e) => setNewReport({ ...newReport, involved_officers: e.target.value })}
-                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-2 text-white"
+                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                   />
                 </div>
 
@@ -166,12 +189,13 @@ export default function Relatorios({
                     placeholder="Ex: nick (PTN-1001)"
                     value={newReport.involved_citizens}
                     onChange={(e) => setNewReport({ ...newReport, involved_citizens: e.target.value })}
-                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-2 text-white"
+                    className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-slate-400 mb-1">Descrição Resumida</label>
+                <div className="md:col-span-2">
+                  <label className="block text-slate-300 mb-1">Descrição dos fatos</label>
+                  <button type="button" onClick={() => setNewReport(p => ({...p,description: "Situação inicial: \n\nAções dos envolvidos: \n\nIntervenção policial: \n\nDesfecho: "}))} disabled={!!newReport.description} className="mb-2 text-blue-300 disabled:opacity-40">Usar roteiro de descrição</button>
                   <textarea
                     rows={5}
                     required
@@ -185,7 +209,7 @@ export default function Relatorios({
                   <div className="text-right text-[10px] text-slate-500">{newReport.description.length}/3000 caracteres (mínimo 20)</div>
                 </div>
 
-                <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-3 space-y-3">
+                <div className="md:col-span-2 rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-4 space-y-3">
                   <div>
                     <label className="block text-slate-200 font-semibold mb-1">Evidência da ocorrência (print)</label>
                     <p className="text-[11px] text-slate-500">Envie uma imagem do computador. O recorte será ajustado para 16:9 antes de anexar ao relatório.</p>
@@ -242,14 +266,14 @@ export default function Relatorios({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-slate-400 mb-1">Providências</label>
                     <input
                       type="text"
                       value={newReport.actions_taken}
                       onChange={(e) => setNewReport({ ...newReport, actions_taken: e.target.value })}
-                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-2 text-white"
+                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                     />
                   </div>
                   <div>
@@ -258,7 +282,7 @@ export default function Relatorios({
                       value={newReport.outcome}
                       onChange={(e) => setNewReport({ ...newReport, outcome: e.target.value })}
                       style={{ colorScheme: 'dark' }}
-                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
+                      className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-3 text-white"
                     >
                       <option value="">Selecione o resultado</option>{newReport.outcome && !["Preso","Abatido em Confronto","Liberado após Averiguação","Suspeito Evadiu"].includes(newReport.outcome) && <option value={newReport.outcome}>{newReport.outcome}</option>}<option value="Preso">Preso</option>
                       <option value="Abatido em Confronto">Abatido em Confronto</option>
@@ -270,15 +294,17 @@ export default function Relatorios({
 
                 <button
                   type="submit"
-                  disabled={importing}
-                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl transition"
+                  disabled={importing || saving}
+                  className="md:col-span-2 w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl transition"
                 >
-                  Salvar e Enviar para Comando
+                  {saving ? "Enviando..." : "Salvar e enviar para o comando"}
                 </button>
               </form>
             </div>
 
-            <div className="lg:col-span-2 space-y-4">
+            ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-3 items-center"><button type="button" onClick={() => setMine(v=>!v)} className="rounded-lg border border-blue-500/30 px-4 py-2 text-sm text-white">{mine ? "Meus relatórios" : "Todos os relatórios disponíveis"}</button><select value={sort} onChange={e=>setSort(e.target.value)} className="bg-slate-900 text-white rounded-lg p-2"><option value="recent">Mais recentes</option><option value="old">Mais antigos</option></select><button type="button" onClick={()=>{setReportSearch('');setReportFilterType('TODOS');setReportFilterStatus('TODOS');setMine(false);}} className="text-blue-300 text-sm">Limpar filtros</button></div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { label: 'Total', value: reports.filter((r) => isHighRank || (r.author_nick || '').toLowerCase() === (currentUser?.roblox_nick || '').toLowerCase()), tone: 'text-slate-100' },
@@ -310,7 +336,7 @@ export default function Relatorios({
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   placeholder="Buscar por local, policial, envolvido ou descrição..."
-                  className="min-w-[220px] flex-1 bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-1.5 text-xs text-white"
+                  className="min-w-[220px] flex-1 bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-3 py-1.5 text-sm text-white"
                 />
                 <select
                   value={reportFilterType}
@@ -339,25 +365,14 @@ export default function Relatorios({
                 </select>
               </div>
 
-              {reports
-                .filter((rep) => {
-                  const canView =
-                    isHighRank ||
-                    (rep.author_nick || '').toLowerCase() === (currentUser?.roblox_nick || '').toLowerCase();
-                  if (!canView) return false;
-
-                  const status = rep.review_status || 'PENDENTE';
-                  const matchesStatus = reportFilterStatus === 'TODOS' || status === reportFilterStatus;
-                  const matchesType = reportFilterType === 'TODOS' || (rep.report_type || 'OCORRENCIA') === reportFilterType;
-                  const query = reportSearch.trim().toLocaleLowerCase('pt-BR');
-                  const searchable = [rep.location, rep.author_nick, rep.author_rank, rep.involved_officers, rep.involved_citizens, rep.description, rep.incident_code, rep.vtr_prefix, rep.actions_taken, rep.outcome, rep.report_type].join(' ').toLocaleLowerCase('pt-BR');
-                  return matchesStatus && matchesType && (!query || searchable.includes(query));
-                })
+              <p className="text-sm text-slate-400">{filtered.length} relatório(s) encontrado(s)</p>
+              {!filtered.length && <div className="rounded-2xl border border-slate-700 bg-slate-900 p-10 text-center"><FileText className="mx-auto mb-3 text-slate-500"/><h2 className="text-lg font-bold text-white">Nenhum relatório encontrado</h2><p className="text-slate-400 mt-2">Crie um registro ou ajuste os filtros.</p><button type="button" onClick={()=>{submitted.current=false;setCreating(true);}} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-white">Novo relatório</button></div>}
+              {filtered
                 .map((rep) => {
                   const status = rep.review_status || 'PENDENTE';
                   const isAuthor =
                     (rep.author_nick || '').toLowerCase() === (currentUser?.roblox_nick || '').toLowerCase();
-                  const canDelete = isHighRank || isAuthor;
+                  const canDelete = high;
 
                   return (
                     <div key={rep.id} className="bg-slate-900/80 backdrop-blur-sm border border-blue-500/20 shadow-lg shadow-blue-950/20 rounded-2xl p-5 space-y-3">
@@ -382,7 +397,8 @@ export default function Relatorios({
                           {rep.cad_call_id && <span className="rounded bg-blue-950 px-2 py-1 text-blue-300 text-xs">{cadCalls.find(c => c.id === rep.cad_call_id) ? `CAD-${cadCalls.find(c => c.id === rep.cad_call_id).call_number}` : 'Vinculado ao CAD'}</span>}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button type="button" aria-expanded={!!expanded[rep.id]} onClick={()=>setExpanded(p=>({...p,[rep.id]:!p[rep.id]}))} className="rounded-lg border border-blue-500/30 px-3 py-2 text-sm text-blue-300">{expanded[rep.id] ? "Recolher" : "Ver detalhes"}</button>
                           <button
                             type="button"
                             onClick={() => copyDiscordFormat(formatReportForDiscord(rep), rep.id)}
@@ -405,7 +421,9 @@ export default function Relatorios({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <p className="text-sm text-slate-400">@{rep.author_nick} · {formatDateTime(rep.created_at)}</p>
+                      {expanded[rep.id] && <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                         <div className="rounded-lg bg-slate-950 border border-slate-800 p-2"><span className="text-slate-500">Viatura</span><div className="text-slate-200 font-semibold">{rep.vtr_prefix || 'Não informada'}</div></div>
                         <div className="rounded-lg bg-slate-950 border border-slate-800 p-2"><span className="text-slate-500">Código operacional</span><div className="text-slate-200 font-semibold">{rep.incident_code || 'Não informado'}</div></div>
                         <div className="rounded-lg bg-slate-950 border border-slate-800 p-2"><span className="text-slate-500">Policiais envolvidos</span><div className="text-slate-200">{rep.involved_officers || 'Não informado'}</div></div>
@@ -441,14 +459,14 @@ export default function Relatorios({
                         </div>
                       )}
 
-                      {isHighRank && (
+                      {high && !isAuthor && (
                         <div className="pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row gap-2">
                           <input
                             type="text"
                             placeholder="Parecer do Comando (opcional)..."
                             value={reviewNotesMap[rep.id] ?? rep.review_notes ?? ''}
                             onChange={(e) => setReviewNotesMap((prev) => ({ ...prev, [rep.id]: e.target.value }))}
-                            className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                            className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white"
                           />
                           <div className="flex gap-2">
                             <button
@@ -468,10 +486,12 @@ export default function Relatorios({
                           </div>
                         </div>
                       )}
+                      </>}
                     </div>
                   );
                 })}
             </div>
+            )}
           </div>
     </div>
   );
