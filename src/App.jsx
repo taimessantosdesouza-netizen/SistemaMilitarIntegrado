@@ -64,6 +64,14 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
 
   const [activeTab, setActiveTab] = useState('operacional');
+  const navigationUserId = currentUser?.id;
+  useEffect(() => {
+    if (!authReady || !navigationUserId) return;
+    if (activeTab === 'comando' && !(currentUser.status === 'Ativo' && currentUser.rank_level >= 4)) return;
+    try {
+      localStorage.setItem(`sigp_last_tab_${navigationUserId}`, activeTab);
+    } catch { /* Navegação funciona mesmo sem armazenamento local. */ }
+  }, [authReady, navigationUserId, activeTab, currentUser?.status, currentUser?.rank_level]);
   const [mapCall, setMapCall] = useState(null);
   // Remove a preferência antiga de seleção de corporação, se existir.
   useEffect(() => { localStorage.removeItem('sigp_pantanoria_selected_corps'); }, []);
@@ -395,7 +403,14 @@ export default function App() {
           return;
         }
         setCurrentUser(data); setCanRecruit(allowed === true);
-        setActiveTab(data.rank_level >= 4 ? 'comando' : 'operacional');
+        const highCommand = data.status === 'Ativo' && data.rank_level >= 4;
+        const validTabs = ['operacional', 'cad', 'mapa', 'infopen', 'veiculos', 'relatorios', 'codigo-penal', 'hierarquia'];
+        if (highCommand) validTabs.push('comando');
+        let savedTab = null;
+        try {
+          savedTab = localStorage.getItem(`sigp_last_tab_${data.id}`);
+        } catch { /* Usa a página padrão se o armazenamento estiver indisponível. */ }
+        setActiveTab(validTabs.includes(savedTab) ? savedTab : (highCommand ? 'comando' : 'operacional'));
       } catch {
         if (alive && ticket === version) {
           setCurrentUser(null); setCanRecruit(false);
