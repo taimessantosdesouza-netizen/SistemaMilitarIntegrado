@@ -934,6 +934,7 @@ if (!currentUser) {
 
 {activeTab === 'operacional' && (
   <Dashboard
+    setActiveTab={setActiveTab}
     activeShift={activeShift}
     vtrPrefix={vtrPrefix}
     setVtrPrefix={setVtrPrefix}
