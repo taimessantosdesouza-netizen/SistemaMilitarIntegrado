@@ -1,6 +1,6 @@
 import OperationalStatus from '../components/dashboard/OperationalStatus';
 import React from 'react';
-import { Radio, CheckCircle2, Clock, Check, Copy, Activity } from 'lucide-react';
+import { Radio, CheckCircle2, Clock, Check, Copy, Activity, RadioTower, Map, FileText, Car, Scale, Megaphone } from 'lucide-react';
 import { formatDuration, formatDateTime } from '../utils/formatters';
 
 export default function Dashboard({
@@ -28,29 +28,36 @@ export default function Dashboard({
   dutyFilterStatus,
   setDutyFilterStatus,
   filteredDutyLogs,
-  nowTick
+  nowTick,
+  setActiveTab
 }) {
   return (
           <div className="space-y-6">
-            <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-slate-950/80 p-6 md:p-8 shadow-xl shadow-blue-950/30">
-              <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-blue-950/70 to-transparent" />
-              <div className="relative flex flex-wrap items-center justify-between gap-5">
-                <div>
-                  <p className="text-[10px] font-mono tracking-[0.25em] text-blue-400 mb-2">SIGP / CENTRAL DE OPERAÇÕES</p>
-                  <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">Ponto &amp; Patrulha</h1>
-                  <p className="text-sm text-slate-400 mt-2">Controle operacional de turnos e efetivo policial.</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="rounded-xl border border-blue-500/30 bg-slate-950/70 px-5 py-3">
-                    <p className="text-[10px] font-mono text-blue-300 uppercase">Efetivo em serviço</p>
-                    <p className="text-3xl font-mono font-bold text-emerald-400">{activeShiftsAll.length}</p>
-                  </div>
-                  <div className="w-16 h-16 shrink-0 rounded-xl bg-blue-500/10 border border-blue-400/40 flex items-center justify-center shadow-lg shadow-blue-950/40"><Radio className="w-8 h-8 text-blue-400" aria-hidden="true" /></div>
-                </div>
+            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm text-slate-400">PMESP • São Paulo Roleplay</p>
+                <h1 className="text-2xl font-bold text-white">Meu serviço</h1>
+                <p className="text-sm text-slate-300 mt-1">{currentUser.rp_name} · {currentUser.rank_name}</p>
+              </div>
+              <span className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeShift ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-300'}`}>
+                {activeShift ? 'Em serviço' : 'Fora de serviço'}
+              </span>
+            </section>
+            <section aria-label="Acesso rápido" className="space-y-3">
+              <h2 className="text-base font-semibold text-white">Acesso rápido</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {[
+                  ['cad', 'CAD', RadioTower], ['mapa', 'Mapa', Map],
+                  ['relatorios', 'Relatórios', FileText], ['veiculos', 'RENAVAM', Car],
+                  ['codigo-penal', 'Código Penal', Scale], ['hierarquia', 'Hierarquia', Megaphone]
+                ].map(([id, label, Icon]) => (
+                  <button key={id} type="button" onClick={() => setActiveTab(id)} className="min-h-[84px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-blue-950 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-sm font-semibold text-slate-100">
+                    <Icon className="w-6 h-6 text-blue-300" aria-hidden="true" />{label}
+                  </button>
+                ))}
               </div>
             </section>
-            <OperationalStatus currentUser={currentUser}/>
-<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-sm border border-blue-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-6 space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -58,7 +65,7 @@ export default function Dashboard({
                     Controle de Ponto Eletrônico
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Registre o início e o término do seu patrulhamento. Multas aplicadas durante o turno entram automaticamente nas observações ao encerrar.
+                    Escolha a viatura e a área para iniciar o serviço. Ao terminar, registre a saída.
                   </p>
                 </div>
 
@@ -97,7 +104,7 @@ export default function Dashboard({
                       className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950 hover:shadow-emerald-500/20"
                     >
                       <CheckCircle2 className="w-5 h-5" />
-                      INICIAR SERVIÇO AGORA
+                      Entrar em serviço
                     </button>
                   </div>
                 ) : (
@@ -158,7 +165,7 @@ export default function Dashboard({
                       className="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-rose-950"
                     >
                       <Clock className="w-5 h-5" />
-                      ENCERRAR SERVIÇO E REGISTRAR SAÍDA
+                      Encerrar serviço
                     </button>
                   </div>
                 )}
@@ -237,6 +244,8 @@ export default function Dashboard({
                 )}
               </div>
             </div>
+
+            <OperationalStatus currentUser={currentUser}/>
 
             {isHighCommand && (
               <div className="bg-slate-900/80 backdrop-blur-sm border border-amber-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-5">
