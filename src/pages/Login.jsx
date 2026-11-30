@@ -24,7 +24,7 @@ export default function Login({
     <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 relative overflow-hidden">
      <div className="absolute inset-0 pointer-events-none">
   <img
-    src="/gvcr.png"
+    src="/saopaulo.webp"
     alt=""
     className="w-full h-full object-cover opacity-40"
   />

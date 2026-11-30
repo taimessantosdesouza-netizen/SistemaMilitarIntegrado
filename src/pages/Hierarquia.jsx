@@ -137,7 +137,7 @@ export default function Hierarquia({ isHighCommand, handleAddAnnouncement, newAn
                   <span className="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
                     <Shield className="w-4 h-4 text-blue-400" />
                   </span>
-                  Hierarquia Oficial — PM Capital Ville
+                  Hierarquia Oficial — PMESP
                 </h2>
                 <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
                   {RANKS.length} Postos
