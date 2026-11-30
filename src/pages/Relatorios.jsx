@@ -5,6 +5,7 @@ import { formatDateTime } from '../utils/formatters';
 
 export default function Relatorios({
   handleAddReport,
+  importReportFromCad,
   newReport,
   setNewReport,
   reportImage,
@@ -33,13 +34,14 @@ export default function Relatorios({
   const [cadCalls, setCadCalls] = useState([]);
   const [cadError, setCadError] = useState('');
   const [cadLoading, setCadLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
   const officerId = currentUser?.id;
   const high = currentUser?.rank_level >= 4 && currentUser?.status === 'Ativo';
   useEffect(() => {
     let alive = true;
     async function load() {
       if (!supabase || !officerId) { if (alive) setCadLoading(false); return; }
-      let query = supabase.from('pm_cad_calls').select('id,call_number,title,location,assigned_vtr,crime_type,status,created_by,assigned_officer_id').neq('status','CANCELADA').order('created_at',{ascending:false});
+      let query = supabase.from('pm_cad_calls').select('id,call_number,title,location,assigned_vtr,crime_type,status,created_by,assigned_officer_id').eq('status','FINALIZADA').order('created_at',{ascending:false});
       if (!high) query = query.or(`created_by.eq.${officerId},assigned_officer_id.eq.${officerId}`);
       const {data,error} = await query;
       if (!alive) return;
@@ -88,11 +90,17 @@ export default function Relatorios({
                 </div>
                 <div className="rounded-lg border border-blue-500/30 bg-blue-950/20 p-3 space-y-2">
                   <label htmlFor="cad-report-link" className="block text-blue-300 font-semibold">Ocorrência vinculada (CAD)</label>
-                  <select id="cad-report-link" value={newReport.cad_call_id || ''} disabled={cadLoading}
-                    onChange={e => {
+                  <select id="cad-report-link" value={newReport.cad_call_id || ''} disabled={cadLoading || importing}
+                    onChange={async e => {
                       const id = e.target.value;
-                      const call = cadCalls.find(c => c.id === id);
-                      setNewReport(prev => ({...prev, cad_call_id:id, ...(call ? {location:call.location || prev.location, vtr_prefix:call.assigned_vtr || prev.vtr_prefix} : {})}));
+                      if (!id) {
+                        if (newReport.cad_call_id && !window.confirm('Remover o vínculo e limpar os dados do relatório?')) return;
+                        setNewReport(prev => ({...prev,cad_call_id:'',location:'',vtr_prefix:'',incident_code:'',description:'',outcome:'',actions_taken:'',involved_officers:'',involved_citizens:''}));
+                        setReportImage(''); setReportImageName(''); setCropZoom(1);
+                        return;
+                      }
+                      setImporting(true);
+                      try { await importReportFromCad(id); } finally { setImporting(false); }
                     }} className="w-full bg-slate-950 border border-blue-500/20 rounded-lg px-2 py-2 text-white">
                     <option value="">{cadLoading ? 'Carregando ocorrências...' : 'Sem vínculo (opcional)'}</option>
                     {newReport.cad_call_id && !selectedCall && <option value={newReport.cad_call_id}>Vínculo anterior — confira a disponibilidade</option>}
@@ -100,7 +108,7 @@ export default function Relatorios({
                   </select>
                   {cadError && <p role="alert" className="text-amber-300">Não foi possível consultar o CAD: {cadError}</p>}
                   {selectedCall && <div className="text-slate-300 space-y-1"><p>{selectedCall.location}</p><p>Natureza: {selectedCall.crime_type?.replaceAll('_',' ') || 'Não classificada'} · {selectedCall.status.replaceAll('_',' ')}</p></div>}
-                  <p className="text-slate-400">O vínculo não é obrigatório. Confira os dados preenchidos antes de salvar.</p>
+                  <p className="text-slate-400">Selecione uma ocorrência finalizada para importar os dados. Revise antes de enviar.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -111,7 +119,7 @@ export default function Relatorios({
                       style={{ colorScheme: 'dark' }}
                       className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
                     >
-                      <option value="">Selecione o código</option><option value="Código 1">Código 1 (Patrulha)</option>
+                      <option value="">Selecione o código</option>{newReport.incident_code && !["Código 1","Código 2","Código 3","Código 4"].includes(newReport.incident_code) && <option value={newReport.incident_code}>{newReport.incident_code}</option>}<option value="Código 1">Código 1 (Patrulha)</option>
                       <option value="Código 2">Código 2 (Urgência)</option>
                       <option value="Código 3">Código 3 (Emergência / Fuga)</option>
                       <option value="Código 4">Código 4 (Tiroteio / Confronto)</option>
@@ -252,7 +260,7 @@ export default function Relatorios({
                       style={{ colorScheme: 'dark' }}
                       className="w-full bg-slate-950/90 border border-blue-500/20 focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-500/30 transition-colors rounded-lg px-2 py-2 text-white"
                     >
-                      <option value="">Selecione o resultado</option><option value="Preso">Preso</option>
+                      <option value="">Selecione o resultado</option>{newReport.outcome && !["Preso","Abatido em Confronto","Liberado após Averiguação","Suspeito Evadiu"].includes(newReport.outcome) && <option value={newReport.outcome}>{newReport.outcome}</option>}<option value="Preso">Preso</option>
                       <option value="Abatido em Confronto">Abatido em Confronto</option>
                       <option value="Liberado após Averiguação">Liberado após Averiguação</option>
                       <option value="Suspeito Evadiu">Suspeito Evadiu</option>
@@ -262,6 +270,7 @@ export default function Relatorios({
 
                 <button
                   type="submit"
+                  disabled={importing}
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl transition"
                 >
                   Salvar e Enviar para Comando
