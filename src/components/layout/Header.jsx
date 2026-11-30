@@ -39,11 +39,11 @@ export default function Header({
   pendingReportsCount
 }) {
   return (
-    <header className="bg-slate-950/95 backdrop-blur-xl border-b border-blue-500/30 sticky top-0 z-30 shadow-[0_8px_35px_#020617aa]">
+    <header className="bg-slate-950/95 backdrop-blur-xl border-b border-blue-500/30 md:sticky md:top-0 z-30 shadow-[0_8px_35px_#020617aa]">
       <div className="absolute inset-0 pointer-events-none opacity-10" style={{ backgroundImage: 'linear-gradient(#2563eb 1px, transparent 1px), linear-gradient(90deg, #2563eb 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
-      <div className="relative max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-xl bg-blue-600/20 border border-blue-400/60 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_0_22px_#2563eb66]">
+          <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-400/60 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_0_22px_#2563eb66]">
             <img src="/saopaulo.webp" alt="São Paulo Roleplay" className="w-full h-full object-cover" />
           </div>
 
@@ -57,7 +57,7 @@ export default function Header({
               </span>
             </div>
 
-            <p className="text-[10px] font-mono tracking-[0.2em] text-blue-400 mb-1">CENTRAL DE OPERAÇÕES</p>
+            <p className="text-[10px] font-mono tracking-[0.2em] text-blue-400 mb-1">POLÍCIA MILITAR • ROLEPLAY</p>
             <p className="text-xs text-slate-400">
               Oficial: <strong className="text-slate-200">{currentUser.rp_name}</strong> (@{currentUser.roblox_nick}) •{' '}
               <span className="text-amber-400 font-semibold">
@@ -67,14 +67,14 @@ export default function Header({
           </div>
         </div>
 
-        <div className="flex-1 max-w-xs min-w-[180px]">
+        <div className="w-full sm:flex-1 sm:max-w-xs min-w-0">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Buscar Passaporte, Nome ou Placa..."
+              placeholder="Buscar cidadão ou veículo..."
               className="w-full bg-slate-950/80 border border-blue-500/25 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -158,11 +158,12 @@ export default function Header({
         </div>
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 pb-3 pt-2 flex flex-wrap items-center gap-2 border-t border-blue-500/15">
+      <div className="relative max-w-7xl mx-auto px-4 pb-3 pt-2 flex items-center gap-2 overflow-x-auto border-t border-blue-500/15">
         {isHighCommand && (
           <button
             onClick={() => setActiveTab('comando')}
-            className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
+            aria-current={activeTab === 'comando' ? 'page' : undefined}
+            className={`shrink-0 whitespace-nowrap px-4 py-3 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
               activeTab === 'comando'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'text-amber-400/90 hover:bg-slate-800'
@@ -180,19 +181,20 @@ export default function Header({
         )}
 
         {[
-          { id: 'operacional', label: 'Ponto & Patrulha', Icon: Radio },
-          { id: 'cad', label: 'Central de Despacho', Icon: RadioTower },
-          { id: 'mapa', label: 'Inteligência Criminal', Icon: Map },
+          { id: 'operacional', label: 'Meu serviço', Icon: Radio },
+          { id: 'cad', label: 'CAD', Icon: RadioTower },
+          { id: 'mapa', label: 'Mapa operacional', Icon: Map },
           { id: 'infopen', label: 'INFOPEN', Icon: Users },
           { id: 'veiculos', label: 'RENAVAM', Icon: Car },
           { id: 'relatorios', label: 'Relatórios', Icon: FileText },
           { id: 'codigo-penal', label: 'Código Penal', Icon: Scale },
-          { id: 'hierarquia', label: 'Hierarquia & Mural', Icon: Megaphone }
+          { id: 'hierarquia', label: 'Hierarquia', Icon: Megaphone }
         ].map(({ id, label, Icon }) => (
           <button
             key={id}
             onClick={() => setActiveTab(id)}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+            aria-current={activeTab === id ? "page" : undefined}
+            className={`shrink-0 whitespace-nowrap px-4 py-3 rounded-lg text-sm font-semibold flex items-center gap-2 transition ${
               activeTab === id
                 ? 'bg-blue-600/25 text-blue-200 ring-1 ring-blue-400/50 shadow-[0_0_15px_#2563eb33]'
                 : 'text-slate-300 hover:bg-blue-500/10 hover:text-blue-200'
