@@ -36,7 +36,7 @@ function InfopenMaintenance() {
           Este módulo encontra-se temporariamente indisponível e será integrado em uma futura atualização do sistema.
         </p>
         <div className="border-t border-slate-800 mt-8 pt-6">
-          <p className="text-xs text-slate-400 uppercase tracking-widest">Polícia Militar de Capital Ville</p>
+          <p className="text-xs text-slate-400 uppercase tracking-widest">Polícia Militar do Estado de São Paulo</p>
           <p className="text-xs text-slate-500 mt-2">SIGP — v1.0.0</p>
         </div>
       </div>
@@ -661,7 +661,7 @@ export default function App() {
       ? `\n• **Parecer (${statusLabel} por @${r.reviewed_by}):** ${r.review_notes || 'Sem observações'}`
       : `\n• **Status Comando:** ${statusLabel}`;
 
-    return `🚓 **RELATÓRIO PÓS-OCORRÊNCIA — POLÍCIA MILITAR DE CAPITAL VILLE**
+    return `🚓 **RELATÓRIO PÓS-OCORRÊNCIA — POLÍCIA MILITAR DO ESTADO DE SÃO PAULO**
 - **Responsável:** @${r.author_nick}
 - **Patente:** @${r.author_rank}
 - **Data e horário:** ${formatDateTime(r.created_at)}
@@ -681,7 +681,7 @@ export default function App() {
   };
 
   const formatDutyForDiscord = (d) => {
-    return `🚓 **SERVIÇO OPERACIONAL — POLÍCIA MILITAR DE CAPITAL VILLE**
+    return `🚓 **SERVIÇO OPERACIONAL — POLÍCIA MILITAR DO ESTADO DE SÃO PAULO**
 - **Responsável:** @${d.officer_nick} (${d.badge_number})
 - **Patente:** @${d.officer_rank}
 - **Início do Turno:** ${formatDateTime(d.started_at)}
