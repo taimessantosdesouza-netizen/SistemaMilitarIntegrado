@@ -1,4 +1,4 @@
-# SIGP Capital Ville — 1.0.0-rc.1
+# SIGP São Paulo Roleplay — 1.0.0-rc.1
 Sistema independente para RP. Não possui integração automática com Roblox/Greenville. Registros são declarados pelos policiais.
 
 ## Publicação
