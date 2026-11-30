@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Radio, Plus, Search, MapPin, Car, Clock, RefreshCw, X } from 'lucide-react';
+import useOperationalStatus from '../hooks/useOperationalStatus';
+import { statusLabels } from '../components/dashboard/OperationalStatus';
 import { supabase } from '../lib/supabase';
 
 const statuses = { AGUARDANDO:'Aguardando', DESPACHADA:'Despachada', EM_DESLOCAMENTO:'Em deslocamento', NO_LOCAL:'No local', FINALIZADA:'Finalizada', CANCELADA:'Cancelada' };
@@ -23,6 +25,9 @@ export default function CAD({ currentUser, officers = [], onOpenMap }) {
   const [dispatch,setDispatch] = useState({officer:'',vtr:'',priority:'MEDIA'});
   const [resolution,setResolution] = useState(''), [error,setError] = useState(''), [busy,setBusy] = useState(false), [loading,setLoading] = useState(true);
   const high = currentUser?.rank_level >= 4 && currentUser?.status === 'Ativo';
+  const operational = useOperationalStatus(currentUser, high);
+  const own = operational.rows.find(o=>o.officer_id===currentUser?.id);
+  const canAssume = own?.operational_status==='DISPONIVEL' && !!own?.vtr_prefix?.trim();
   const load = useCallback(async () => {
     const {data,error} = await supabase.from('pm_cad_calls').select('*').order('created_at',{ascending:false});
     if(error) setError(error.message); else setCalls(data || []);
@@ -36,13 +41,14 @@ export default function CAD({ currentUser, officers = [], onOpenMap }) {
     return () => { clearInterval(timer); supabase.removeChannel(channel); };
   },[currentUser?.id,load]);
   const call = calls.find(c=>c.id===selected);
-  const eligible = officers.filter(o=>o.status==='Ativo');
+  const eligible = operational.recommendations;
+  const chosen = eligible.find(o=>o.officer_id===dispatch.officer);
   const name = id => officers.find(o=>o.id===id)?.rp_name || (id===currentUser?.id ? currentUser.rp_name : 'Policial designado');
   const selectCall = c => {setSelected(c.id);setCrimeDraft(c.crime_type||'NAO_CLASSIFICADO');setResolution('');setDispatch({officer:'',vtr:'',priority:c.priority});setError('');};
   const run = async action => {
     if(busy) return;
     setBusy(true);setError('');
-    try { await action(); await load(); } catch(e) {setError(e.message || 'Falha na operação.');} finally {setBusy(false);}
+    try { await action(); await Promise.all([load(),operational.refresh()]); } catch(e) {setError(e.message || 'Falha na operação.');} finally {setBusy(false);}
   };
   const create = e => {e.preventDefault();run(async()=>{
     const matches=places.filter(m=>m.popup?.title?.trim().toLowerCase()===draft.location.trim().toLowerCase());
@@ -51,8 +57,10 @@ export default function CAD({ currentUser, officers = [], onOpenMap }) {
     if(error) throw error; setDraft(empty);setShowNew(false);setFilter('active');selectCall(data);
   });};
   const send = e => {e.preventDefault();run(async()=>{
-    const {error} = await supabase.rpc('sigp_cad_dispatch',{p_call_id:call.id,p_officer_id:dispatch.officer,p_vtr:dispatch.vtr,p_priority:dispatch.priority});if(error) throw error;
+    const {error} = await supabase.rpc('sigp_cad_dispatch',{p_call_id:call.id,p_officer_id:dispatch.officer,p_vtr:chosen?.vtr_prefix || null,p_priority:dispatch.priority});if(error) throw error;
   });};
+  const assume = () => run(async()=>{const {error}=await supabase.rpc('sigp_cad_self_assign',{p_call_id:call.id});if(error)throw error;});
+  const transfer = e => {e.preventDefault();if(!window.confirm('Transferir esta ocorrência?'))return;run(async()=>{const {error}=await supabase.rpc('sigp_cad_transfer',{p_call_id:call.id,p_new_officer_id:dispatch.officer});if(error)throw error;setDispatch(d=>({...d,officer:''}));});};
   const update = status => run(async()=>{
     const {error} = await supabase.rpc('sigp_cad_update_status',{p_call_id:call.id,p_status:status,p_resolution:resolution.trim()||null});if(error) throw error;setResolution('');
   });
@@ -63,7 +71,7 @@ export default function CAD({ currentUser, officers = [], onOpenMap }) {
   const canClassify = call && call.status!=='CANCELADA' && (high || (call.assigned_officer_id===currentUser?.id && !call.crime_confirmed));
   const visible = calls.filter(c=>(filter==='all'||(filter==='active'&&!closed(c))||(filter==='mine'&&c.assigned_officer_id===currentUser?.id)||(filter==='closed'&&closed(c)))&&(!priorityFilter||c.priority===priorityFilter)&&(!crimeFilter||(c.crime_type||'NAO_CLASSIFICADO')===crimeFilter)&&`${c.call_number} ${c.title} ${c.location} ${c.assigned_vtr||''}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="space-y-5 text-slate-100">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-blue-400 text-xs font-bold tracking-widest"><Radio size={18}/> CENTRAL OPERACIONAL</div><h1 className="text-2xl font-bold mt-1">Despacho de ocorrências</h1><p className="text-sm text-slate-400">Capital Ville • Greenville RP</p></div><div className="flex gap-2"><button className="rounded-lg border border-slate-700 p-2" onClick={load} aria-label="Atualizar"><RefreshCw size={18}/></button><button className={btn} onClick={()=>setShowNew(!showNew)}><Plus className="inline mr-1" size={16}/> Novo chamado</button></div></header>
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-blue-400 text-xs font-bold tracking-widest"><Radio size={18}/> CENTRAL OPERACIONAL</div><h1 className="text-2xl font-bold mt-1">Despacho de ocorrências</h1><p className="text-sm text-slate-400">Capital Ville • Greenville RP</p></div><div className="flex gap-2"><button className="rounded-lg border border-slate-700 p-2" onClick={()=>{load();operational.refresh();}} aria-label="Atualizar"><RefreshCw size={18}/></button><button className={btn} onClick={()=>setShowNew(!showNew)}><Plus className="inline mr-1" size={16}/> Novo chamado</button></div></header>
     {error && <div role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-red-200">{error}</div>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Aguardando',calls.filter(c=>c.status==='AGUARDANDO').length,'text-amber-400'],['Em atendimento',calls.filter(c=>!closed(c)&&c.status!=='AGUARDANDO').length,'text-blue-400'],['Minhas ativas',calls.filter(c=>!closed(c)&&c.assigned_officer_id===currentUser?.id).length,'text-cyan-400'],['Finalizadas',calls.filter(c=>c.status==='FINALIZADA').length,'text-emerald-400']].map(([label,n,color])=><div key={label} className={panel}><div className="text-xs text-slate-400">{label}</div><div className={'text-3xl font-bold '+color}>{n}</div></div>)}</div>
     {showNew && <form onSubmit={create} className={panel+' space-y-3'}><div className="flex justify-between"><h2 className="font-bold">Registrar chamado</h2><button type="button" onClick={()=>setShowNew(false)} aria-label="Fechar"><X size={18}/></button></div><label className="block text-sm">Título<input className={field} required maxLength={120} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><label className="block text-sm">Local no mapa<input className={field} required maxLength={200} list="cad-places" placeholder="Selecione um estabelecimento ou digite o local" value={draft.location} onChange={e=>setDraft({...draft,location:e.target.value})}/><datalist id="cad-places">{places.map(m=><option key={m.id} value={m.popup?.title||''}/>)}</datalist><span className="text-xs text-slate-400">Selecione um local conhecido para alimentar o mapa de calor.</span></label><label className="block text-sm">Natureza do chamado<select className={field} value={draft.crime_type} onChange={e=>setDraft({...draft,crime_type:e.target.value})}>{crimeOptions}</select></label><label className="block text-sm">Descrição<textarea className={field} required rows={3} maxLength={3000} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label><button className={btn} disabled={busy||!draft.title.trim()||!draft.location.trim()||!draft.description.trim()}>Registrar chamado</button></form>}
@@ -80,7 +88,8 @@ export default function CAD({ currentUser, officers = [], onOpenMap }) {
       </div></>}
       <p className="text-xs text-slate-400">A confirmação é exclusiva do Alto Comando após a finalização. Atendimentos não criminais serão separados nas estatísticas.</p>
     </div>
-    {high&&call.status==='AGUARDANDO'&&<form onSubmit={send} className="space-y-2 border-t border-slate-700 pt-3"><h3 className="font-bold">Designar atendimento</h3><select className={field} required value={dispatch.officer} onChange={e=>setDispatch({...dispatch,officer:e.target.value})}><option value="">Selecione o policial</option>{eligible.map(o=><option key={o.id} value={o.id}>{o.rp_name} ({o.roblox_nick})</option>)}</select><input className={field} required placeholder="Prefixo da viatura" value={dispatch.vtr} onChange={e=>setDispatch({...dispatch,vtr:e.target.value})}/><select className={field} value={dispatch.priority} onChange={e=>setDispatch({...dispatch,priority:e.target.value})}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><button className={btn} disabled={busy||!dispatch.officer||!dispatch.vtr.trim()}>Despachar viatura</button></form>}
+    {call.status==='AGUARDANDO'&&<div className="space-y-2 border-t border-slate-700 pt-3"><h3 className="font-bold">Autoatribuição</h3><p className="text-sm text-slate-400">{operational.loading?'Consultando disponibilidade...':operational.error?'Disponibilidade não confirmada':`${statusLabels[own?.operational_status] || 'Indisponível'} · ${own?.vtr_prefix || 'Sem viatura'}`}</p><button className={btn} disabled={busy||!canAssume||!!operational.error} onClick={assume}>Assumir ocorrência</button></div>}
+    {high&&!closed(call)&&<form onSubmit={call.status==='AGUARDANDO'?send:transfer} className="space-y-2 border-t border-slate-700 pt-3"><h3 className="font-bold">{call.status==='AGUARDANDO'?'Despacho inteligente':'Transferir atendimento'}</h3>{operational.error&&<p role="alert" className="text-red-300 text-sm">{operational.error}</p>}<select aria-label="Policial disponível" className={field} required value={dispatch.officer} onChange={e=>setDispatch({...dispatch,officer:e.target.value})}><option value="">{operational.loading?'Consultando...':eligible.length?'Selecione o policial':'Nenhum policial disponível'}</option>{eligible.map((o,i)=><option key={o.officer_id} value={o.officer_id}>{i===0?'Recomendado · ':''}{o.rp_name || o.roblox_nick} · {o.completed_calls} finalizadas</option>)}</select><p className="text-sm text-slate-300">Viatura automática: {chosen?.vtr_prefix || '—'}</p>{call.status==='AGUARDANDO'&&<select aria-label="Prioridade" className={field} value={dispatch.priority} onChange={e=>setDispatch({...dispatch,priority:e.target.value})}>{Object.entries(priorities).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}<button className={btn} disabled={busy||!chosen||!!operational.error}>{call.status==='AGUARDANDO'?'Despachar viatura':'Transferir ocorrência'}</button></form>}
     {!closed(call)&&(high||call.assigned_officer_id===currentUser?.id)&&<div className="space-y-2 border-t border-slate-700 pt-3">{(high||next[call.status]==='FINALIZADA')&&<textarea className={field} rows={3} placeholder="Resultado ou motivo do cancelamento" value={resolution} onChange={e=>setResolution(e.target.value)}/>}<div className="flex flex-wrap gap-2">{next[call.status]&&<button className={btn} disabled={busy||(next[call.status]==='FINALIZADA'&&!resolution.trim())} onClick={()=>update(next[call.status])}>{({DESPACHADA:'Iniciar deslocamento',EM_DESLOCAMENTO:'Informar chegada',NO_LOCAL:'Finalizar ocorrência'})[call.status]}</button>}{high&&<button className="rounded-lg border border-red-800 px-3 py-2 text-red-300 text-sm disabled:opacity-50" disabled={busy||!resolution.trim()} onClick={()=>{if(window.confirm('Cancelar esta ocorrência?'))update('CANCELADA');}}>Cancelar ocorrência</button>}</div></div>}{closed(call)&&<div className="rounded-lg bg-slate-800 p-3 text-sm whitespace-pre-wrap break-words">{call.resolution}</div>}</>}</div></div>
   </section>;
 }
