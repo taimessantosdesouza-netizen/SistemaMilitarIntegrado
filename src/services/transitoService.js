@@ -213,12 +213,14 @@ export async function listarCatalogoCTB(
     .order('infraction_code', { ascending: true });
 
   if (!incluirInativas) {
-    const hoje = new Intl.DateTimeFormat('en-CA', {
+    const partes = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Bahia',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
+    }).formatToParts(new Date());
+    const parte = tipo => partes.find(p => p.type === tipo).value;
+    const hoje = `${parte('year')}-${parte('month')}-${parte('day')}`;
 
     query = query
       .eq('is_active', true)
