@@ -10,6 +10,7 @@ import { INITIAL_ANNOUNCEMENTS } from './constants/announcements';
 import { RANKS } from './constants/ranks';
 import { formatDateTime, formatDuration } from './utils/formatters';
 import Login from './pages/Login';
+import DeveloperPortal from './pages/DeveloperPortal';
 import { createCroppedEvidence } from './utils/imageCropper';
 import Header from './components/layout/Header';
 import AltoComando from './pages/AltoComando';
@@ -47,6 +48,7 @@ function InfopenMaintenance() {
 export default function App() {
   // Este portal agora atende exclusivamente à Polícia Militar.
   const [currentUser, setCurrentUser] = useState(null);
+  const [developer, setDeveloper] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [canRecruit, setCanRecruit] = useState(false);
   const loginBusy = useRef(false);
@@ -384,15 +386,30 @@ export default function App() {
     const loadProfile = async (session, ticket) => {
       if (!alive || ticket !== version) return;
       if (!session?.user) {
-        setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return;
+        setDeveloper(null); setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return;
       }
       try {
+        const { data: profile, error: profileError } = await supabase.rpc('sigp_developer_get_profile');
+        if (!alive || ticket !== version) return;
+        if (profileError || !profile || typeof profile.is_developer !== 'boolean') throw new Error('Perfil indisponível');
+        if (profile.is_developer) {
+          setCurrentUser(null); setCanRecruit(false);
+          if (profile.authorized !== true || profile.status !== 'ATIVO' || !['FUNDADOR','STAFF_PLUS','STAFF'].includes(profile.role)) {
+            setDeveloper(null);
+            setLoginError('Acesso administrativo bloqueado.');
+            await supabase.auth.signOut({ scope: 'local' });
+            return;
+          }
+          setDeveloper(profile); setLoginError('');
+          return;
+        }
+        setDeveloper(null);
         const { data, error } = await supabase.from('pm_officers')
           .select(officerFields).eq('auth_user_id', session.user.id).maybeSingle();
         const { data: allowed } = await supabase.rpc('sigp_is_admin');
         if (!alive || ticket !== version) return;
         if (error || !data || !['Ativo', 'Em Formação'].includes(data.status)) {
-          setCurrentUser(null); setCanRecruit(false);
+          setDeveloper(null); setCurrentUser(null); setCanRecruit(false);
           setLoginError('Conta sem vínculo funcional ativo na Polícia Militar.');
           await supabase.auth.signOut({ scope: 'local' });
           return;
@@ -408,7 +425,7 @@ export default function App() {
         setActiveTab(validTabs.includes(savedTab) ? savedTab : 'operacional');
       } catch {
         if (alive && ticket === version) {
-          setCurrentUser(null); setCanRecruit(false);
+          setDeveloper(null); setCurrentUser(null); setCanRecruit(false);
           setLoginError('Não foi possível verificar a conta.');
         }
       } finally {
@@ -419,7 +436,9 @@ export default function App() {
       if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
       const ticket = ++version;
       clearTimeout(timer);
-      if (!session) { setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return; }
+      if (!session) { setDeveloper(null); setCurrentUser(null); setCanRecruit(false); setAuthReady(true); return; }
+      setAuthReady(false);
+      setDeveloper(null); setCurrentUser(null); setCanRecruit(false);
       timer = setTimeout(() => loadProfile(session, ticket), 0);
     });
     return () => { alive = false; clearTimeout(timer); subscription.unsubscribe(); };
@@ -445,7 +464,7 @@ export default function App() {
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) { alert('Não foi possível encerrar a sessão. Tente novamente.'); return; }
-    setCurrentUser(null); setCanRecruit(false); setLoginPin(''); setOfficers([]); setDutyLogs([]); setCitizens([]); setVehicles([]); setReports([]); setAnnouncements([]);
+    setDeveloper(null); setCurrentUser(null); setCanRecruit(false); setLoginPin(''); setOfficers([]); setDutyLogs([]); setCitizens([]); setVehicles([]); setReports([]); setAnnouncements([]);
   };
 
   const mutationLock = useRef(false);
@@ -804,6 +823,8 @@ export default function App() {
   );
 
 if (!authReady) return <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center">Verificando sessão...</div>;
+
+if (developer) return <DeveloperPortal key={developer.id} profile={developer} onLogout={handleLogout} />;
 
 if (!currentUser) {
     return (
