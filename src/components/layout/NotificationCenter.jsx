@@ -63,7 +63,7 @@ export default function NotificationCenter({ currentUser }) {
   if (!id) return null;
   return (
     <div ref={root} className="relative">
-      <button type="button" aria-label={`Notificações: ${unread} não lidas`} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) refresh(); }} className="relative p-2.5 rounded-xl bg-slate-900 border border-blue-500/30 text-blue-300 hover:bg-blue-500/20">
+      <button type="button" aria-label={`Notificações: ${unread} não lidas`} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) refresh(); }} className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-blue-400">
         <Bell className="w-5 h-5" />
         {unread > 0 && <span className="absolute -top-2 -right-2 min-w-[20px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold text-center">{unread > 99 ? '99+' : unread}</span>}
       </button>
