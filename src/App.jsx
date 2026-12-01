@@ -14,6 +14,7 @@ import { createCroppedEvidence } from './utils/imageCropper';
 import Header from './components/layout/Header';
 import AltoComando from './pages/AltoComando';
 import Dashboard from './pages/Dashboard';
+import Transito from './pages/Transito';
 import CAD from './pages/CAD';
 import MapaOperacional from './pages/MapaOperacional';
 import Infopen from './pages/Infopen';
@@ -400,7 +401,7 @@ export default function App() {
         }
         setCurrentUser(data); setCanRecruit(allowed === true);
         const highCommand = data.status === 'Ativo' && data.rank_level >= 4;
-        const validTabs = ['operacional', 'cad', 'mapa', 'infopen', 'veiculos', 'relatorios', 'codigo-penal', 'hierarquia'];
+        const validTabs = ['operacional', 'cad', 'mapa', 'infopen', 'veiculos', 'transito', 'relatorios', 'codigo-penal', 'hierarquia'];
         if (highCommand) validTabs.push('comando');
         let savedTab = null;
         try {
@@ -960,6 +961,10 @@ if (!currentUser) {
   />
 )}
         
+{activeTab === 'transito' && (
+  <Transito currentUser={currentUser} activeShift={activeShift} isHighCommand={isHighCommand} />
+)}
+
 {activeTab === 'veiculos' && (
   <Renavam
     vehicleSearch={vehicleSearch}
