@@ -186,6 +186,7 @@ export default function Header({
           { id: 'mapa', label: 'Mapa operacional', Icon: Map },
           { id: 'infopen', label: 'INFOPEN', Icon: Users },
           { id: 'veiculos', label: 'RENAVAM', Icon: Car },
+          { id: 'transito', label: 'Trânsito', Icon: Car },
           { id: 'relatorios', label: 'Relatórios', Icon: FileText },
           { id: 'codigo-penal', label: 'Código Penal', Icon: Scale },
           { id: 'hierarquia', label: 'Hierarquia', Icon: Megaphone }
