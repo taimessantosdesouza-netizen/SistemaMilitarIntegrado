@@ -72,7 +72,7 @@ export default function DeveloperPortal({ profile, onLogout }) {
         <section className="min-w-0 flex-1 p-4 sm:p-7 lg:p-9 max-w-7xl">
           <p className="text-xs uppercase tracking-widest text-slate-500 mb-3">Administração / {current[1]}</p>
           <h2 className="text-2xl sm:text-3xl font-bold mb-2">{current[0]==='overview'?'Painel administrativo':current[1]}</h2>
-          {current[0]==='overview' ? <><p className="text-slate-400 mb-6">Gerenciamento e fiscalização do SIGP.</p><div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[['Perfil',role[verified.role],ShieldCheck],['Permissões',permissions.length,KeyRound],['Efetivo','—',Users],['Em serviço','—',Radio]].map(([label,value,Icon])=><div key={label} className="rounded-xl border border-slate-800 bg-[#111827] p-4"><Icon className="text-amber-400 mb-3" size={22}/><p className="text-xl font-bold break-words">{value}</p><p className="text-sm text-slate-400">{label}</p></div>)}</div><div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-5"><h3 className="font-semibold">Bem-vindo, {verified.display_name}</h3><p className="text-sm text-slate-400 mt-2">Sua sessão administrativa é independente da central policial. Os indicadores do efetivo serão disponibilizados após integração com o banco.</p></div>{permissions.includes('audit.view') && <div className="mt-6"><AuditPanel key={verified.id} compact/></div>}</> : current[0]==='audit' ? <AuditPanel key={verified.id}/> : <div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-6"><Lock className="text-amber-400 mb-3"/><h3 className="font-semibold">Módulo em desenvolvimento</h3><p className="text-sm text-slate-400 mt-2">A integração administrativa deste módulo ainda não está disponível. Nenhuma operação policial será executada aqui.</p></div>}
+          {current[0]==='overview' ? <><p className="text-slate-400 mb-6">Gerenciamento e fiscalização do SIGP.</p><div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{[['Perfil',role[verified.role],ShieldCheck],['Permissões',permissions.length,KeyRound],['Efetivo','—',Users],['Em serviço','—',Radio]].map(([label,value,Icon])=><div key={label} className="rounded-xl border border-slate-800 bg-[#111827] p-4"><Icon className="text-amber-400 mb-3" size={22}/><p className="text-xl font-bold break-words">{value}</p><p className="text-sm text-slate-400">{label}</p></div>)}</div><div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-5"><h3 className="font-semibold">Bem-vindo, {verified.display_name}</h3><p className="text-sm text-slate-400 mt-2">Sua sessão administrativa é independente da central policial. Os indicadores do efetivo serão disponibilizados após integração com o banco.</p></div>{permissions.includes('audit.view') && <div className="mt-6"><AuditPanel key={verified.id} compact/></div>}</> : current[0]==='officers' ? <OfficersPanel key={verified.id} profile={verified}/> : current[0]==='hierarchy' ? <HierarchyPanel key={verified.id}/> : current[0]==='audit' ? <AuditPanel key={verified.id}/> : <div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-6"><Lock className="text-amber-400 mb-3"/><h3 className="font-semibold">Módulo em desenvolvimento</h3><p className="text-sm text-slate-400 mt-2">A integração administrativa deste módulo ainda não está disponível. Nenhuma operação policial será executada aqui.</p></div>}
         </section>
       </div>}
     </main>
@@ -102,4 +102,93 @@ function AuditPanel({compact=false}) {
     {!compact && <form onSubmit={e=>{e.preventDefault();setOffset(0);setQuery({...filters});}} className="grid sm:grid-cols-2 gap-3 mb-5">{[['module','Módulo','text'],['action','Ação','text'],['start','Início (horário local)','datetime-local'],['end','Fim (horário local)','datetime-local']].map(([key,label,type])=><label key={key} className="text-xs text-slate-400">{label}<input type={type} value={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.value}))} className="block w-full mt-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-slate-100"/></label>)}<button className="rounded-lg bg-amber-400 text-slate-950 font-semibold p-2 text-sm">Filtrar</button><button type="button" onClick={()=>{const empty={module:'',action:'',start:'',end:''};setFilters(empty);setQuery(empty);setOffset(0);}} className="rounded-lg border border-slate-700 p-2 text-sm">Limpar filtros</button></form>}
     {error ? <p role="alert" className="text-rose-300 text-sm">{error}</p> : !result ? <p role="status" className="text-slate-400 text-sm">Carregando histórico...</p> : <><p className="text-xs text-slate-400 mb-3">{result.total} registros encontrados</p>{!result.records?.length ? <p className="text-sm text-slate-400 py-6 text-center">Nenhuma atividade registrada.</p> : <div className="space-y-3">{result.records.map(r=><article key={r.id} className="border border-slate-800 rounded-lg p-3 break-words"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{r.action} · {r.module}</strong><span className="text-xs text-slate-400">{new Date(r.created_at).toLocaleString('pt-BR')}</span></div><p className="text-xs text-amber-300 mt-1">{r.actor_name} · {r.actor_role}</p><p className="text-sm mt-2">{r.reason}</p>{!compact && <details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer">Detalhes da alteração</summary><p className="mt-2">{r.target_table} / {r.target_id}</p><p className="mt-2">Antes</p><pre className="whitespace-pre-wrap break-all bg-slate-950 p-2 rounded">{JSON.stringify(r.previous_data,null,2)}</pre><p className="mt-2">Depois</p><pre className="whitespace-pre-wrap break-all bg-slate-950 p-2 rounded">{JSON.stringify(r.new_data,null,2)}</pre></details>}</article>)}</div>}{!compact && <div className="flex items-center justify-between mt-4"><button disabled={!offset} onClick={()=>setOffset(o=>Math.max(0,o-limit))} className="flex items-center gap-1 text-sm disabled:opacity-30"><ChevronLeft size={16}/> Anterior</button><span className="text-xs text-slate-400">Página {Math.floor(offset/limit)+1}</span><button disabled={!result.has_more} onClick={()=>setOffset(o=>o+limit)} className="flex items-center gap-1 text-sm disabled:opacity-30">Próxima <ChevronRight size={16}/></button></div>}</>}
   </div>;
+}
+
+const fieldClass='w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-sm text-slate-100';
+const btnClass='rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800 disabled:opacity-40';
+const goldClass='rounded-lg bg-amber-400 text-slate-950 font-semibold px-3 py-2 text-sm disabled:opacity-40';
+const ranks=[[1,'Recruta'],[2,'Policial Militar'],[4,'Subcomandante'],[5,'Comandante-Geral']];
+const statuses=['Ativo','Em Formação','Suspenso','Inativo'];
+async function developerRpc(name,args={}) {
+  const {data,error}=await supabase.rpc(name,args);
+  if(error) throw new Error(error.message || 'Falha na operação.');
+  return data;
+}
+async function developerInvoke(name,body) {
+  const {data,error}=await supabase.functions.invoke(name,{body});
+  if(error){
+    let detail;
+    try { detail=await error.context?.json(); } catch { /* resposta indisponível */ }
+    throw new Error(detail?.error ? `${detail.error}${detail.request_id?' Referência: '+detail.request_id:''}` : 'Resultado não confirmado. Consulte a auditoria antes de repetir a operação.');
+  }
+  if(data?.success!==true) throw new Error(data?.error || 'Resultado não confirmado. Consulte a auditoria antes de repetir.');
+  return data;
+}
+function OfficersPanel({profile}) {
+  const can=k=>profile.permissions?.includes(k);
+  const founder=profile.role==='FUNDADOR';
+  const [filters,setFilters]=useState({search:'',status:'',rank:''});
+  const [query,setQuery]=useState(filters);
+  const [offset,setOffset]=useState(0);
+  const [refresh,setRefresh]=useState(0);
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [dialog,setDialog]=useState(null);
+  const limit=20;
+  const view=can('officers.view');
+  useEffect(()=>{
+    let alive=true; setResult(null);setError('');
+    if(view) developerRpc('sigp_developer_list_officers',{p_search:query.search.trim()||null,p_status:query.status||null,p_rank_level:query.rank?Number(query.rank):null,p_limit:limit,p_offset:offset}).then(d=>{if(alive)setResult(d);}).catch(e=>{if(alive)setError(e.message);});
+    return ()=>{alive=false;};
+  },[view,query,offset,refresh]);
+  const allowed=(mode,p)=>mode==='create'?can('officers.create'):mode==='edit'?can('officers.edit'):mode==='credentials'?founder&&can('officers.credentials'):can('officers.'+mode)&&(founder||p.rank_level<4);
+  return <div className="mt-6 space-y-4">
+    <div className="flex flex-wrap justify-between gap-3 items-center"><p className="text-slate-400 text-sm">Gerenciamento administrativo de cadastros e situações funcionais.</p>{can('officers.create')&&<button className={goldClass} onClick={()=>setDialog({mode:'create',officer:null})}>+ Novo policial</button>}</div>
+    {notice&&<p role="status" className="text-emerald-300 text-sm">{notice}</p>}
+    {view?<div className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-4">
+      <form className="grid sm:grid-cols-4 gap-2" onSubmit={e=>{e.preventDefault();setOffset(0);setQuery({...filters});}}>
+        <input aria-label="Pesquisar policial" className={fieldClass} placeholder="Nome, nick ou matrícula" value={filters.search} onChange={e=>setFilters({...filters,search:e.target.value})}/>
+        <select aria-label="Filtrar situação" className={fieldClass} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="">Todas as situações</option>{statuses.map(s=><option key={s}>{s}</option>)}</select>
+        <select aria-label="Filtrar patente" className={fieldClass} value={filters.rank} onChange={e=>setFilters({...filters,rank:e.target.value})}><option value="">Todas as patentes</option>{ranks.map(([v,n])=><option key={v} value={v}>{n}</option>)}</select>
+        <button className={goldClass}>Pesquisar</button>
+      </form>
+      <div className="flex justify-between items-center"><p className="text-sm text-slate-400">{result?`${result.total} registros encontrados`:'Efetivo policial'}</p><button className={btnClass} onClick={()=>setRefresh(v=>v+1)} aria-label="Atualizar efetivo"><RefreshCw size={16}/></button></div>
+      {error?<p role="alert" className="text-rose-300">{error}</p>:!result?<p role="status">Carregando efetivo...</p>:!result.records?.length?<p className="text-slate-400">Nenhum policial encontrado.</p>:result.records.map(p=><article key={p.id} className="rounded-lg border border-slate-700 p-4 space-y-3"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{p.roblox_nick}</h3><p className="text-sm text-slate-300">{p.rp_name} · {p.badge_number}</p><p className="text-xs text-amber-300">{p.rank_name}</p></div><span className="text-sm text-slate-300">{p.status}</span></div><p className="text-xs text-slate-400">Advertências: {p.warnings??0} · Horas: {p.total_hours??0} · Conta Auth: {p.has_auth_account?'Vinculada':'Não vinculada'}</p><div className="flex flex-wrap gap-2">{[['edit','Editar'],['rank','Patente'],['status','Situação'],['credentials','Credenciais']].filter(([m])=>allowed(m,p)).map(([m,l])=><button key={m} className={btnClass} onClick={()=>{setNotice('');setDialog({mode:m,officer:p});}}>{l}</button>)}</div></article>)}
+      <div className="flex justify-between items-center"><button className={btnClass} disabled={!offset} onClick={()=>setOffset(v=>Math.max(0,v-limit))}>Anterior</button><span className="text-xs">Página {Math.floor(offset/limit)+1}</span><button className={btnClass} disabled={!result?.has_more} onClick={()=>setOffset(v=>v+limit)}>Próxima</button></div>
+    </div>:<p className="text-sm text-slate-400">Consulta do efetivo não autorizada.</p>}
+    {dialog&&allowed(dialog.mode,dialog.officer)&&<OfficerDialog key={`${dialog.mode}-${dialog.officer?.id||'new'}`} {...dialog} founder={founder} onClose={()=>setDialog(null)} onSuccess={message=>{setDialog(null);setNotice(message);setRefresh(v=>v+1);}}/>}
+  </div>;
+}
+function OfficerDialog({mode,officer,founder,onClose,onSuccess}) {
+  const [form,setForm]=useState({badge_number:officer?.badge_number||'',roblox_nick:officer?.roblox_nick||'',rp_name:officer?.rp_name||'',rank_level:officer?.rank_level||1,status:officer?.status||'Ativo',email:'',password:'',reason:''});
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(mode==='credentials');
+  const [blocked,setBlocked]=useState(false);
+  const [error,setError]=useState('');
+  const [confirm,setConfirm]=useState(false);
+  useEffect(()=>{if(mode!=='credentials')return;let alive=true;developerRpc('sigp_developer_get_officer_credentials',{p_officer_id:officer.id}).then(d=>{if(!alive)return;if(!d?.officer?.has_auth_account)throw new Error('Conta Auth não vinculada.');setForm(f=>({...f,email:d.officer.email||''}));}).catch(e=>{if(alive){setError(e.message);setBlocked(true);}}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[mode,officer?.id]);
+  const change=(k,v)=>{setForm(f=>({...f,[k]:v}));setConfirm(false);};
+  const field=(k,label,type='text',maxLength=undefined,required=true)=><label className="block text-sm text-slate-300">{label}<input className={fieldClass} type={type} maxLength={maxLength} required={required} autoComplete={type==='password'?'new-password':undefined} value={form[k]} onChange={e=>change(k,e.target.value)}/></label>;
+  async function submit(e){e.preventDefault();if(busy||blocked||loading||!confirm)return;setBusy(true);setError('');try{
+    const reason=form.reason.trim();if(!reason)throw new Error('Informe a justificativa.');
+    const base={p_officer_id:officer?.id,p_reason:reason};let data;
+    if(mode==='create')data=await developerInvoke('developer-create-officer',{email:form.email,password:form.password,badge_number:form.badge_number,roblox_nick:form.roblox_nick,rp_name:form.rp_name,rank_level:Number(form.rank_level),reason});
+    if(mode==='edit')data=await developerRpc('sigp_developer_update_officer',{...base,p_rp_name:form.rp_name,p_roblox_nick:form.roblox_nick,p_badge_number:form.badge_number});
+    if(mode==='rank')data=await developerRpc('sigp_developer_update_officer_rank',{...base,p_rank_level:Number(form.rank_level)});
+    if(mode==='status')data=await developerRpc('sigp_developer_update_officer_status',{...base,p_status:form.status});
+    if(mode==='credentials')data=await developerInvoke('developer-update-officer-credentials',{officer_id:officer.id,email:form.email,password:form.password,reason});
+    if(data?.success!==true)throw new Error('Operação não confirmada. Consulte a auditoria.');onSuccess(data.message||'Operação concluída.');
+  }catch(e){setError(e.message);setConfirm(false);setForm(f=>({...f,password:''}));}finally{setBusy(false);}}
+  return <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3"><section role="dialog" aria-modal="true" aria-label="Gerenciar policial" className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700 bg-[#111827] p-5"><div className="flex justify-between items-center mb-4"><h3 className="text-lg font-semibold">{{create:'Novo policial',edit:'Editar cadastro',rank:'Alterar patente',status:'Alterar situação',credentials:'Gerenciar credenciais'}[mode]}</h3><button className={btnClass} disabled={busy} onClick={onClose} aria-label="Fechar"><X size={18}/></button></div>{officer&&<p className="text-sm text-amber-300 mb-3">{officer.roblox_nick} · {officer.badge_number}</p>}{loading?<p>Consultando credenciais...</p>:<form onSubmit={submit} className="space-y-3"><fieldset disabled={busy||blocked} className="space-y-3 disabled:opacity-60">
+  {['create','edit'].includes(mode)&&<>{field('badge_number','Matrícula','text',30)}{field('roblox_nick','Nick Roblox','text',20)}{field('rp_name','Nome RP','text',100)}</>}
+  {['create','rank'].includes(mode)&&<label className="block text-sm">Patente<select className={fieldClass} value={form.rank_level} onChange={e=>change('rank_level',e.target.value)}>{ranks.filter(([v])=>founder||v<4).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
+  {mode==='status'&&<label className="block text-sm">Situação<select className={fieldClass} value={form.status} onChange={e=>change('status',e.target.value)}>{statuses.map(s=><option key={s}>{s}</option>)}</select><span className="text-xs text-slate-400">Inativo preserva o histórico e restringe o acesso operacional.</span></label>}
+  {['create','credentials'].includes(mode)&&<>{field('email','E-mail de autenticação','email',254,mode==='create')}{field('password',mode==='create'?'Senha inicial':'Nova senha (opcional)','password',72,mode==='create')}<p className="text-xs text-slate-400">Mínimo de 8 caracteres, máximo de 72 bytes. Não inclua senhas na justificativa.</p></>}
+  <label className="block text-sm">Justificativa<textarea required maxLength={2000} className={fieldClass} rows={3} value={form.reason} onChange={e=>change('reason',e.target.value)}/></label><label className="flex gap-2 text-sm items-start"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> Confirmo a operação administrativa e seu registro na auditoria.</label></fieldset><button className={goldClass+' w-full'} disabled={busy||blocked||!confirm}>{busy?'Processando...':'Confirmar alteração'}</button></form>}{error&&<p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}</section></div>;
+}
+function HierarchyPanel(){
+  const [result,setResult]=useState(null);const [error,setError]=useState('');const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{let alive=true;setResult(null);setError('');developerRpc('sigp_developer_list_hierarchy').then(d=>{if(alive)setResult(d);}).catch(e=>{if(alive)setError(e.message);});return()=>{alive=false;};},[refresh]);
+  return <div className="mt-6 rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-4"><div className="flex justify-between items-center"><p className="text-sm text-slate-400">Efetivo ativo e em formação{result?` · ${result.total}`:''}</p><button className={btnClass} onClick={()=>setRefresh(v=>v+1)} aria-label="Atualizar hierarquia"><RefreshCw size={16}/></button></div>{error?<p role="alert" className="text-rose-300">{error}</p>:!result?<p>Carregando hierarquia...</p>:!result.records?.length?<p>Nenhum policial encontrado.</p>:ranks.slice().reverse().map(([v,n])=>{const people=result.records.filter(p=>p.rank_level===v);return <section key={v} className="border border-slate-700 rounded-lg p-3"><h3 className="text-amber-300 font-semibold">{n} · {people.length}</h3>{people.map(p=><p key={p.id} className="text-sm mt-2">{p.rp_name} <span className="text-slate-400">· {p.roblox_nick} · {p.badge_number}</span></p>)}</section>;})}</div>;
 }
