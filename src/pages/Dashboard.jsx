@@ -29,7 +29,9 @@ export default function Dashboard({
   setDutyFilterStatus,
   filteredDutyLogs,
   nowTick,
-  setActiveTab
+  setActiveTab,
+  globalSearch,
+  setGlobalSearch
 }) {
   return (
           <div className="space-y-6">
@@ -45,6 +47,10 @@ export default function Dashboard({
             </section>
             <section aria-label="Aplicativos operacionais" className="space-y-3">
               <h2 className="text-base font-semibold text-white">Aplicativos operacionais</h2>
+              <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); setActiveTab('veiculos'); }}>
+                <input aria-label="Buscar veículo" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder="Buscar veículo por placa ou proprietário..." className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                <button type="submit" className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white">Buscar no RENAVAM</button>
+              </form>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {[
                   ['servico', 'Meu serviço', Radio, 'Controle de turno', 'text-blue-400 bg-blue-500/10'],
