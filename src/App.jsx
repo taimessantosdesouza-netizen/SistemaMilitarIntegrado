@@ -7,7 +7,6 @@ import { INITIAL_VEHICLES } from './constants/vehicles';
 import { INITIAL_REPORTS } from './constants/reports';
 import { INITIAL_DUTY_LOGS } from './constants/dutyLogs';
 import { INITIAL_ANNOUNCEMENTS } from './constants/announcements';
-import { PENAL_ARTICLES } from './constants/penalArticles';
 import { RANKS } from './constants/ranks';
 import { formatDateTime, formatDuration } from './utils/formatters';
 import Login from './pages/Login';
@@ -211,8 +210,6 @@ export default function App() {
   const [nowTick, setNowTick] = useState(Date.now());
 
   const shiftFines = useMemo(()=>[],[]);
-  const [fineTarget,setFineTarget]=useState('');
-  const [fineFeedback,setFineFeedback]=useState('');
 
   const [citizenSearch, setCitizenSearch] = useState('');
   const [newCitizen, setNewCitizen] = useState({ passport: '', rp_name: '', roblox_nick: '', phone: '', cnh_status: 'Válida', gun_license: false, wanted_status: 'Limpo' });
@@ -260,7 +257,6 @@ export default function App() {
     content: ''
   });
 
-  const [selectedArticles, setSelectedArticles] = useState([]);
 
   const isHighCommand = currentUser && currentUser.status === 'Ativo' && currentUser.rank_level >= 4;
   const isTopCommand = currentUser && currentUser.status === 'Ativo' && currentUser.rank_level >= 4 && canRecruit;
@@ -469,13 +465,9 @@ export default function App() {
     await save(() => supabase.from('pm_duty_logs').insert({officer_id:currentUser.id,officer_nick:currentUser.roblox_nick,officer_rp_name:currentUser.rp_name,officer_rank:currentUser.rank_name,badge_number:currentUser.badge_number,vtr_prefix:vtrPrefix,patrol_area:patrolArea,status:'EM_SERVICO'}).select().single(), data => setDutyLogs(prev=>[data,...prev.filter(x=>x.id!==data.id)]));
   };
 
-  const handleRegisterShiftFine = async () => {
-    setFineFeedback('Autuações indisponíveis até a aprovação do Código Penal e persistência no servidor.');
-  };
-
   const handleEndShift = async () => {
     if (!activeShift) return;
-    await save(()=>supabase.from('pm_duty_logs').update({status:'FINALIZADO',summary_notes:shiftSummary.trim()}).eq('id',activeShift.id).eq('status','EM_SERVICO').select().single(),data=>{setDutyLogs(prev=>prev.map(x=>x.id===data.id?data:x));setShiftSummary('');setFineFeedback('');});
+    await save(()=>supabase.from('pm_duty_logs').update({status:'FINALIZADO',summary_notes:shiftSummary.trim()}).eq('id',activeShift.id).eq('status','EM_SERVICO').select().single(),data=>{setDutyLogs(prev=>prev.map(x=>x.id===data.id?data:x));setShiftSummary('');});
   };
 
   const handleAddCitizen = async e => {
@@ -802,16 +794,6 @@ export default function App() {
     });
   }, [dutyLogs, dutyFilterOfficer, dutyFilterStatus]);
 
-  const penaltySummary = useMemo(() => {
-    const chosen = PENAL_ARTICLES.filter((a) => selectedArticles.includes(a.id));
-    return {
-      totalMonths: chosen.reduce((acc, a) => acc + a.months, 0),
-      totalFine: chosen.reduce((acc, a) => acc + a.fine, 0),
-      hasNonBailable: chosen.some((a) => !a.bail),
-      count: chosen.length
-    };
-  }, [selectedArticles]);
-
   const pendingReportsCount = useMemo(
     () => reports.filter((r) => (r.review_status || 'PENDENTE') === 'PENDENTE').length,
     [reports]
@@ -1018,17 +1000,7 @@ if (!currentUser) {
 )}
       
 {activeTab === 'codigo-penal' && (
-  <CodigoPenal
-    selectedArticles={selectedArticles}
-    setSelectedArticles={setSelectedArticles}
-    penaltySummary={penaltySummary}
-    activeShift={activeShift}
-    fineTarget={fineTarget}
-    setFineTarget={setFineTarget}
-    handleRegisterShiftFine={handleRegisterShiftFine}
-    fineFeedback={fineFeedback}
-    setFineFeedback={setFineFeedback}
-  />
+  <CodigoPenal key={currentUser.id} />
 )}
        
 {activeTab === 'hierarquia' && (
