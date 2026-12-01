@@ -1,18 +1,9 @@
 import React from 'react';
 import {
   LogOut,
-  Radio,
-  RadioTower,
-  Map,
-  Users,
-  Car,
-  FileText,
-  Award,
-  Scale,
-  Megaphone,
   Search,
   Volume2,
-  ArrowLeft
+  Home
 } from 'lucide-react';
 
 import { formatDuration } from '../../utils/formatters';
@@ -39,7 +30,7 @@ export default function Header({
   pendingReportsCount
 }) {
   return (
-    <header className="bg-slate-950/95 backdrop-blur-xl border-b border-blue-500/30 md:sticky md:top-0 z-30 shadow-[0_8px_35px_#020617aa]">
+    <header className="bg-slate-950/95 backdrop-blur-xl border-b border-blue-500/30 sticky top-0 z-30 shadow-[0_8px_35px_#020617aa]">
       <div className="absolute inset-0 pointer-events-none opacity-10" style={{ backgroundImage: 'linear-gradient(#2563eb 1px, transparent 1px), linear-gradient(90deg, #2563eb 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
       <div className="relative max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -48,7 +39,7 @@ export default function Header({
           </div>
 
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-extrabold text-white tracking-wide text-base">
                 SIGP SÃO PAULO
               </span>
@@ -138,11 +129,11 @@ export default function Header({
           <button
             type="button"
             onClick={() => setActiveTab('operacional')}
-            title="Voltar ao painel operacional"
+            title="Voltar à central de aplicativos"
             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs font-semibold"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Painel</span>
+            <Home className="w-4 h-4" />
+            <span className="hidden sm:inline">Início</span>
           </button>
 
           <NotificationCenter key={currentUser.id} currentUser={currentUser} />
@@ -158,54 +149,6 @@ export default function Header({
         </div>
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 pb-3 pt-2 flex items-center gap-2 overflow-x-auto border-t border-blue-500/15">
-        {isHighCommand && (
-          <button
-            onClick={() => setActiveTab('comando')}
-            aria-current={activeTab === 'comando' ? 'page' : undefined}
-            className={`shrink-0 whitespace-nowrap px-4 py-3 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
-              activeTab === 'comando'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-amber-400/90 hover:bg-slate-800'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5" />
-            Alto Comando ({activeShiftsAll.length})
-
-            {isHighRank && pendingReportsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/25 text-amber-200 border border-amber-500/40">
-                {pendingReportsCount}
-              </span>
-            )}
-          </button>
-        )}
-
-        {[
-          { id: 'operacional', label: 'Meu serviço', Icon: Radio },
-          { id: 'cad', label: 'CAD', Icon: RadioTower },
-          { id: 'mapa', label: 'Mapa operacional', Icon: Map },
-          { id: 'infopen', label: 'INFOPEN', Icon: Users },
-          { id: 'veiculos', label: 'RENAVAM', Icon: Car },
-          { id: 'transito', label: 'Trânsito', Icon: Car },
-          { id: 'relatorios', label: 'Relatórios', Icon: FileText },
-          { id: 'codigo-penal', label: 'Código Penal', Icon: Scale },
-          { id: 'hierarquia', label: 'Hierarquia', Icon: Megaphone }
-        ].map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            aria-current={activeTab === id ? "page" : undefined}
-            className={`shrink-0 whitespace-nowrap px-4 py-3 rounded-lg text-sm font-semibold flex items-center gap-2 transition ${
-              activeTab === id
-                ? 'bg-blue-600/25 text-blue-200 ring-1 ring-blue-400/50 shadow-[0_0_15px_#2563eb33]'
-                : 'text-slate-300 hover:bg-blue-500/10 hover:text-blue-200'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
     </header>
   );
 }
