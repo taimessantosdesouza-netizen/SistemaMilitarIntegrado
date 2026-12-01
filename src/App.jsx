@@ -407,7 +407,7 @@ export default function App() {
         try {
           savedTab = localStorage.getItem(`sigp_last_tab_${data.id}`);
         } catch { /* Usa a página padrão se o armazenamento estiver indisponível. */ }
-        setActiveTab(validTabs.includes(savedTab) ? savedTab : (highCommand ? 'comando' : 'operacional'));
+        setActiveTab(validTabs.includes(savedTab) ? savedTab : 'operacional');
       } catch {
         if (alive && ticket === version) {
           setCurrentUser(null); setCanRecruit(false);
