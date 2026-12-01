@@ -917,6 +917,8 @@ if (!currentUser) {
 
 {activeTab === 'operacional' && (
   <Dashboard
+    globalSearch={globalSearch}
+    setGlobalSearch={setGlobalSearch}
     setActiveTab={setActiveTab}
     activeShift={activeShift}
     vtrPrefix={vtrPrefix}
