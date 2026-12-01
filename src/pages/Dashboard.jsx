@@ -1,5 +1,5 @@
 import OperationalStatus from '../components/dashboard/OperationalStatus';
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Radio, CheckCircle2, Clock, Check, Copy, Activity, RadioTower, Map, FileText, Car, Scale, Megaphone, Users, Award, ClipboardList } from 'lucide-react';
 import { formatDuration, formatDateTime } from '../utils/formatters';
 
@@ -33,6 +33,8 @@ export default function Dashboard({
   globalSearch,
   setGlobalSearch
 }) {
+  const [mostrarControle, setMostrarControle] = useState(false);
+  useEffect(() => { setMostrarControle(false); }, [activeShift?.id]);
   return (
           <div className="space-y-6">
             <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4">
@@ -45,45 +47,20 @@ export default function Dashboard({
                 {activeShift ? 'Em serviço' : 'Fora de serviço'}
               </span>
             </section>
-            <section aria-label="Aplicativos operacionais" className="space-y-3">
-              <h2 className="text-base font-semibold text-white">Aplicativos operacionais</h2>
-              <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); setActiveTab('veiculos'); }}>
-                <input aria-label="Buscar veículo" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder="Buscar veículo por placa ou proprietário..." className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
-                <button type="submit" className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white">Buscar no RENAVAM</button>
-              </form>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                {[
-                  ['servico', 'Meu serviço', Radio, 'Controle de turno', 'text-blue-400 bg-blue-500/10'],
-                  ['cad', 'CAD', RadioTower, 'Ocorrências', 'text-orange-400 bg-orange-500/10'],
-                  ['mapa', 'Mapa operacional', Map, 'Posição das unidades', 'text-emerald-400 bg-emerald-500/10'],
-                  ['infopen', 'INFOPEN', Users, 'Em manutenção', 'text-violet-400 bg-violet-500/10'],
-                  ['veiculos', 'RENAVAM', Car, 'Consulta veicular', 'text-cyan-400 bg-cyan-500/10'],
-                  ['transito', 'Trânsito', ClipboardList, 'Abordagens e multas', 'text-amber-400 bg-amber-500/10'],
-                  ['relatorios', 'Relatórios', FileText, 'Registros policiais', 'text-indigo-400 bg-indigo-500/10'],
-                  ['codigo-penal', 'Código Penal', Scale, 'Legislação penal', 'text-rose-400 bg-rose-500/10'],
-                  ['hierarquia', 'Hierarquia', Megaphone, 'Efetivo e comunicados', 'text-teal-400 bg-teal-500/10'],
-                  ...(isHighCommand ? [['comando', 'Alto Comando', Award, 'Administração', 'text-yellow-400 bg-yellow-500/10']] : [])
-                ].map(([id, label, Icon, description, color]) => (
-                  <button key={id} type="button" onClick={() => id === 'servico' ? document.getElementById('controle-servico')?.scrollIntoView({ block: 'start' }) : setActiveTab(id)} className="min-w-0 min-h-[112px] rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-center">
-                    <span className={`rounded-xl p-2.5 ${color}`}><Icon className="w-6 h-6" aria-hidden="true" /></span>
-                    <span className="text-sm font-semibold text-white break-words">{label}</span>
-                    <span className="text-xs text-slate-400">{description}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-            <div id="controle-servico" className="scroll-mt-48 grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-sm border border-blue-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-6 space-y-5">
-                <div>
-                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                    <Radio className="w-5 h-5 text-blue-400" />
-                    Controle de Ponto Eletrônico
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Escolha a viatura e a área para iniciar o serviço. Ao terminar, registre a saída.
-                  </p>
+            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Radio className={`w-6 h-6 shrink-0 ${activeShift ? 'text-emerald-400' : 'text-slate-400'}`} />
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-white">{activeShift ? 'Serviço em andamento' : 'Controle de serviço'}</h2>
+                    <p className="text-xs text-slate-400 break-words">{activeShift ? `${formatDuration(elapsedSeconds)} • ${activeShift.vtr_prefix} • ${activeShift.patrol_area}` : 'Fora de serviço'}</p>
+                  </div>
                 </div>
-
+                <button type="button" aria-expanded={mostrarControle} aria-controls="controle-rapido" onClick={() => setMostrarControle(v => !v)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${activeShift ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
+                  {mostrarControle ? 'Fechar formulário' : activeShift ? 'Encerrar serviço' : 'Iniciar serviço'}
+                </button>
+              </div>
+              {mostrarControle && <div id="controle-rapido">
                 {!activeShift ? (
                   <div className="bg-slate-950/80 border border-blue-500/20 rounded-xl p-5 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -184,7 +161,37 @@ export default function Dashboard({
                     </button>
                   </div>
                 )}
-
+              </div>}
+            </section>
+            <section aria-label="Aplicativos operacionais" className="space-y-3">
+              <h2 className="text-base font-semibold text-white">Aplicativos operacionais</h2>
+              <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); setActiveTab('veiculos'); }}>
+                <input aria-label="Buscar veículo" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder="Buscar veículo por placa ou proprietário..." className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                <button type="submit" className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-white">Buscar no RENAVAM</button>
+              </form>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {[
+                  ['servico', 'Meus turnos', Radio, 'Histórico de serviço', 'text-blue-400 bg-blue-500/10'],
+                  ['cad', 'CAD', RadioTower, 'Ocorrências', 'text-orange-400 bg-orange-500/10'],
+                  ['mapa', 'Mapa operacional', Map, 'Posição das unidades', 'text-emerald-400 bg-emerald-500/10'],
+                  ['infopen', 'INFOPEN', Users, 'Em manutenção', 'text-violet-400 bg-violet-500/10'],
+                  ['veiculos', 'RENAVAM', Car, 'Consulta veicular', 'text-cyan-400 bg-cyan-500/10'],
+                  ['transito', 'Trânsito', ClipboardList, 'Abordagens e multas', 'text-amber-400 bg-amber-500/10'],
+                  ['relatorios', 'Relatórios', FileText, 'Registros policiais', 'text-indigo-400 bg-indigo-500/10'],
+                  ['codigo-penal', 'Código Penal', Scale, 'Legislação penal', 'text-rose-400 bg-rose-500/10'],
+                  ['hierarquia', 'Hierarquia', Megaphone, 'Efetivo e comunicados', 'text-teal-400 bg-teal-500/10'],
+                  ...(isHighCommand ? [['comando', 'Alto Comando', Award, 'Administração', 'text-yellow-400 bg-yellow-500/10']] : [])
+                ].map(([id, label, Icon, description, color]) => (
+                  <button key={id} type="button" onClick={() => id === 'servico' ? document.getElementById('controle-servico')?.scrollIntoView({ block: 'start' }) : setActiveTab(id)} className="min-w-0 min-h-[112px] rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-center">
+                    <span className={`rounded-xl p-2.5 ${color}`}><Icon className="w-6 h-6" aria-hidden="true" /></span>
+                    <span className="text-sm font-semibold text-white break-words">{label}</span>
+                    <span className="text-xs text-slate-400">{description}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <div id="controle-servico" className="scroll-mt-48 grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-sm border border-blue-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-6 space-y-5">
                 <div>
                   <h3 className="text-sm font-bold text-slate-300 mb-3">Meus Últimos Turnos Registrados</h3>
                   <div className="space-y-2">
@@ -237,7 +244,7 @@ export default function Dashboard({
 
                 {activeShiftsAll.length === 0 ? (
                   <p className="text-xs text-slate-400 bg-slate-950 p-4 rounded-xl border border-slate-800">
-                    Nenhum policial em serviço no momento. Inicie seu turno ao lado!
+                    Nenhum policial em serviço no momento. Inicie seu turno no topo da central.
                   </p>
                 ) : (
                   <div className="space-y-3">
