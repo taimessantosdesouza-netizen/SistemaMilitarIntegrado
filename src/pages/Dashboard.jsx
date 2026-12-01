@@ -45,11 +45,11 @@ export default function Dashboard({
             </section>
             <section aria-label="Acesso rápido" className="space-y-3">
               <h2 className="text-base font-semibold text-white">Acesso rápido</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
                 {[
                   ['cad', 'CAD', RadioTower], ['mapa', 'Mapa', Map],
                   ['relatorios', 'Relatórios', FileText], ['veiculos', 'RENAVAM', Car],
-                  ['codigo-penal', 'Código Penal', Scale], ['hierarquia', 'Hierarquia', Megaphone]
+                  ['transito', 'Trânsito', Car], ['codigo-penal', 'Código Penal', Scale], ['hierarquia', 'Hierarquia', Megaphone]
                 ].map(([id, label, Icon]) => (
                   <button key={id} type="button" onClick={() => setActiveTab(id)} className="min-h-[84px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-blue-950 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-sm font-semibold text-slate-100">
                     <Icon className="w-6 h-6 text-blue-300" aria-hidden="true" />{label}
