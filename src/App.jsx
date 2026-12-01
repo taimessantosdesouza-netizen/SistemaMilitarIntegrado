@@ -205,8 +205,6 @@ export default function App() {
     setCmdReportFilterStatus('PENDENTE');
   };
 
-  const [vtrPrefix, setVtrPrefix] = useState('Caracterizada');
-  const [patrolArea, setPatrolArea] = useState('GV e Horton');
   const [shiftSummary, setShiftSummary] = useState('');
   const [nowTick, setNowTick] = useState(Date.now());
 
@@ -461,9 +459,15 @@ export default function App() {
     } catch(e) { window.alert('Operação não confirmada: '+e.message); }
     finally { mutationLock.current = false; }
   };
-  const handleStartShift = async () => {
+  const handleStartShift = async (tipo, identificacao) => {
     if (!currentUser || activeShift) return;
-    await save(() => supabase.from('pm_duty_logs').insert({officer_id:currentUser.id,officer_nick:currentUser.roblox_nick,officer_rp_name:currentUser.rp_name,officer_rank:currentUser.rank_name,badge_number:currentUser.badge_number,vtr_prefix:vtrPrefix,patrol_area:patrolArea,status:'EM_SERVICO'}).select().single(), data => setDutyLogs(prev=>[data,...prev.filter(x=>x.id!==data.id)]));
+    const placa = String(identificacao ?? '').trim().toUpperCase();
+    if (!['Caracterizada', 'Descaracterizada'].includes(tipo) || !placa || placa.length > 30) {
+      window.alert('Informe o tipo e a identificação da viatura (até 30 caracteres).');
+      return;
+    }
+    const vtrPrefix = `${placa} • ${tipo}`;
+    await save(() => supabase.from('pm_duty_logs').insert({officer_id:currentUser.id,officer_nick:currentUser.roblox_nick,officer_rp_name:currentUser.rp_name,officer_rank:currentUser.rank_name,badge_number:currentUser.badge_number,vtr_prefix:vtrPrefix,patrol_area:'Não especificada',status:'EM_SERVICO'}).select().single(), data => setDutyLogs(prev=>[data,...prev.filter(x=>x.id!==data.id)]));
   };
 
   const handleEndShift = async () => {
@@ -695,8 +699,7 @@ export default function App() {
 - **Início do Turno:** ${formatDateTime(d.started_at)}
 - **Término do Turno:** ${d.ended_at ? formatDateTime(d.ended_at) : 'EM ANDAMENTO'}
 - **Tempo Patrulhado:** ${formatDuration(d.duration_seconds)}
-- **Prefixo da VTR:** ${d.vtr_prefix}
-- **Área de Patrulhamento:** ${d.patrol_area || 'GV e Horton'}
+- **Viatura:** ${d.vtr_prefix}
 
 **RESUMO DO SERVIÇO**
 - **Observações:** ${d.summary_notes || 'Sem alterações'}
@@ -921,10 +924,6 @@ if (!currentUser) {
     setGlobalSearch={setGlobalSearch}
     setActiveTab={setActiveTab}
     activeShift={activeShift}
-    vtrPrefix={vtrPrefix}
-    setVtrPrefix={setVtrPrefix}
-    patrolArea={patrolArea}
-    setPatrolArea={setPatrolArea}
     handleStartShift={handleStartShift}
     elapsedSeconds={elapsedSeconds}
     shiftSummary={shiftSummary}
