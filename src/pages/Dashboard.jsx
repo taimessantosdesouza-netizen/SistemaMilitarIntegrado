@@ -5,10 +5,6 @@ import { formatDuration, formatDateTime } from '../utils/formatters';
 
 export default function Dashboard({
   activeShift,
-  vtrPrefix,
-  setVtrPrefix,
-  patrolArea,
-  setPatrolArea,
   handleStartShift,
   elapsedSeconds,
   shiftSummary,
@@ -34,6 +30,20 @@ export default function Dashboard({
   setGlobalSearch
 }) {
   const [mostrarControle, setMostrarControle] = useState(false);
+  const [tipoViatura, setTipoViatura] = useState('Caracterizada');
+  const [identificacao, setIdentificacao] = useState('');
+  const [iniciando, setIniciando] = useState(false);
+  async function iniciarServico(event) {
+    event.preventDefault();
+    if (iniciando || !identificacao.trim()) return;
+    setIniciando(true);
+    try {
+      await handleStartShift(tipoViatura, identificacao);
+    } finally {
+      setIniciando(false);
+    }
+  }
+  useEffect(() => { if (activeShift?.id) setIdentificacao(''); }, [activeShift?.id]);
   useEffect(() => { setMostrarControle(false); }, [activeShift?.id]);
   return (
           <div className="space-y-6">
@@ -53,7 +63,7 @@ export default function Dashboard({
                   <Radio className={`w-6 h-6 shrink-0 ${activeShift ? 'text-emerald-400' : 'text-slate-400'}`} />
                   <div className="min-w-0">
                     <h2 className="font-bold text-white">{activeShift ? 'Serviço em andamento' : 'Controle de serviço'}</h2>
-                    <p className="text-xs text-slate-400 break-words">{activeShift ? `${formatDuration(elapsedSeconds)} • ${activeShift.vtr_prefix} • ${activeShift.patrol_area}` : 'Fora de serviço'}</p>
+                    <p className="text-xs text-slate-400 break-words">{activeShift ? `${formatDuration(elapsedSeconds)} • ${activeShift.vtr_prefix}` : 'Fora de serviço'}</p>
                   </div>
                 </div>
                 <button type="button" aria-expanded={mostrarControle} aria-controls="controle-rapido" onClick={() => setMostrarControle(v => !v)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${activeShift ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
@@ -62,43 +72,33 @@ export default function Dashboard({
               </div>
               {mostrarControle && <div id="controle-rapido">
                 {!activeShift ? (
-                  <div className="bg-slate-950/80 border border-blue-500/20 rounded-xl p-5 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs text-slate-400 mb-1">Prefixo / Tipo de Viatura</label>
-                        <select
-                          value={vtrPrefix}
-                          onChange={(e) => setVtrPrefix(e.target.value)}
-                          style={{ colorScheme: 'dark' }}
-                          className="w-full bg-slate-950/80 border border-blue-500/30 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3 py-2.5 text-sm text-white"
-                        >
-                          <option value="Caracterizada">Viatura Caracterizada</option>
-                          <option value="VTR-01 Patrulha">VTR-01 Patrulha Ostensiva</option>
-                          <option value="VTR-02 Tática">VTR-02 Tática / Choque</option>
-                          <option value="GRAer / Águia">GRAer / Helicóptero</option>
-                          <option value="Moto Patrulha">Moto Patrulha</option>
-                        </select>
+                  <form onSubmit={iniciarServico} className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-4">
+                    <fieldset disabled={iniciando} className="space-y-3">
+                      <legend className="text-sm font-semibold text-slate-300 mb-2">Tipo de viatura</legend>
+                      <div className="grid grid-cols-2 gap-3">
+                        {['Caracterizada', 'Descaracterizada'].map(tipo => (
+                          <button key={tipo} type="button" aria-pressed={tipoViatura === tipo}
+                            onClick={() => setTipoViatura(tipo)}
+                            className={`min-w-0 rounded-xl border p-3 flex flex-col items-center gap-2 text-xs sm:text-sm font-semibold break-words ${tipoViatura === tipo ? 'border-blue-500 bg-blue-500/10 text-blue-300' : 'border-slate-700 bg-slate-900 text-slate-400'}`}>
+                            {tipo === 'Caracterizada' ? <Radio className="w-6 h-6" /> : <Car className="w-6 h-6" />}
+                            {tipo}
+                            {tipoViatura === tipo && <CheckCircle2 className="w-4 h-4" />}
+                          </button>
+                        ))}
                       </div>
-                      <div>
-                        <label className="block text-xs text-slate-400 mb-1">Área de Patrulhamento</label>
-                        <input
-                          type="text"
-                          value={patrolArea}
-                          onChange={(e) => setPatrolArea(e.target.value)}
-                          placeholder="Ex: GV e Horton, Túnel de Brookmere..."
-                          className="w-full bg-slate-950/80 border border-blue-500/30 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3 py-2.5 text-sm text-white"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={handleStartShift}
-                      className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950 hover:shadow-emerald-500/20"
-                    >
+                      <label htmlFor="identificacao-viatura" className="block text-sm font-semibold text-slate-300">Placa ou número da viatura</label>
+                      <input id="identificacao-viatura" required maxLength={30} value={identificacao}
+                        onChange={e => setIdentificacao(e.target.value.toUpperCase())}
+                        placeholder="Ex.: ABC1234 ou M-12001" autoComplete="off"
+                        className="w-full bg-slate-950 border border-slate-700 focus:border-blue-400 outline-none rounded-xl px-3 py-3 text-sm text-white" />
+                      <p className="text-xs text-slate-500">Informe a identificação do veículo utilizado no RP.</p>
+                    </fieldset>
+                    <button type="submit" disabled={iniciando || !identificacao.trim()}
+                      className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2">
                       <CheckCircle2 className="w-5 h-5" />
-                      Entrar em serviço
+                      {iniciando ? 'Iniciando serviço...' : 'Entrar em serviço'}
                     </button>
-                  </div>
+                  </form>
                 ) : (
                   <div className="bg-emerald-950/20 border border-emerald-500/40 rounded-xl p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -108,7 +108,7 @@ export default function Dashboard({
                           {formatDuration(elapsedSeconds)}
                         </div>
                         <p className="text-xs text-slate-300 mt-1">
-                          Iniciado em: <strong>{formatDateTime(activeShift.started_at)}</strong> • {activeShift.vtr_prefix} ({activeShift.patrol_area})
+                          Iniciado em: <strong>{formatDateTime(activeShift.started_at)}</strong> • {activeShift.vtr_prefix}
                         </p>
                       </div>
                     </div>
@@ -206,7 +206,7 @@ export default function Dashboard({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <div className="font-semibold text-white">
-                                {log.vtr_prefix} • {log.patrol_area}
+                                {log.vtr_prefix}
                               </div>
                               <div className="text-slate-400 font-mono text-[11px]">
                                 Início: {formatDateTime(log.started_at)} | Fim: {log.ended_at ? formatDateTime(log.ended_at) : 'Ativo'}
@@ -316,7 +316,7 @@ export default function Dashboard({
                       <tr className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
                         <th className="py-2.5 px-3">Policial / Matrícula</th>
                         <th className="py-2.5 px-3">Patente</th>
-                        <th className="py-2.5 px-3">Viatura / Área</th>
+                        <th className="py-2.5 px-3">Viatura</th>
                         <th className="py-2.5 px-3">Início do Turno</th>
                         <th className="py-2.5 px-3">Término do Turno</th>
                         <th className="py-2.5 px-3">Tempo Patrulhado</th>
@@ -341,7 +341,6 @@ export default function Dashboard({
                             <td className="py-3 px-3 text-slate-300">{log.officer_rank}</td>
                             <td className="py-3 px-3">
                               <div className="text-blue-400 font-semibold">{log.vtr_prefix}</div>
-                              <div className="text-[11px] text-slate-400">{log.patrol_area}</div>
                             </td>
                             <td className="py-3 px-3 font-mono text-emerald-300">
                               {formatDateTime(log.started_at)}
