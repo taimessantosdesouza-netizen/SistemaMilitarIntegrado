@@ -1,6 +1,6 @@
 import OperationalStatus from '../components/dashboard/OperationalStatus';
 import React from 'react';
-import { Radio, CheckCircle2, Clock, Check, Copy, Activity, RadioTower, Map, FileText, Car, Scale, Megaphone } from 'lucide-react';
+import { Radio, CheckCircle2, Clock, Check, Copy, Activity, RadioTower, Map, FileText, Car, Scale, Megaphone, Users, Award, ClipboardList } from 'lucide-react';
 import { formatDuration, formatDateTime } from '../utils/formatters';
 
 export default function Dashboard({
@@ -36,28 +36,37 @@ export default function Dashboard({
             <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm text-slate-400">PMESP • São Paulo Roleplay</p>
-                <h1 className="text-2xl font-bold text-white">Meu serviço</h1>
+                <h1 className="text-2xl font-bold text-white">Central operacional</h1>
                 <p className="text-sm text-slate-300 mt-1">{currentUser.rp_name} · {currentUser.rank_name}</p>
               </div>
               <span className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeShift ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-300'}`}>
                 {activeShift ? 'Em serviço' : 'Fora de serviço'}
               </span>
             </section>
-            <section aria-label="Acesso rápido" className="space-y-3">
-              <h2 className="text-base font-semibold text-white">Acesso rápido</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+            <section aria-label="Aplicativos operacionais" className="space-y-3">
+              <h2 className="text-base font-semibold text-white">Aplicativos operacionais</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {[
-                  ['cad', 'CAD', RadioTower], ['mapa', 'Mapa', Map],
-                  ['relatorios', 'Relatórios', FileText], ['veiculos', 'RENAVAM', Car],
-                  ['transito', 'Trânsito', Car], ['codigo-penal', 'Código Penal', Scale], ['hierarquia', 'Hierarquia', Megaphone]
-                ].map(([id, label, Icon]) => (
-                  <button key={id} type="button" onClick={() => setActiveTab(id)} className="min-h-[84px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-blue-950 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-sm font-semibold text-slate-100">
-                    <Icon className="w-6 h-6 text-blue-300" aria-hidden="true" />{label}
+                  ['servico', 'Meu serviço', Radio, 'Controle de turno', 'text-blue-400 bg-blue-500/10'],
+                  ['cad', 'CAD', RadioTower, 'Ocorrências', 'text-orange-400 bg-orange-500/10'],
+                  ['mapa', 'Mapa operacional', Map, 'Posição das unidades', 'text-emerald-400 bg-emerald-500/10'],
+                  ['infopen', 'INFOPEN', Users, 'Em manutenção', 'text-violet-400 bg-violet-500/10'],
+                  ['veiculos', 'RENAVAM', Car, 'Consulta veicular', 'text-cyan-400 bg-cyan-500/10'],
+                  ['transito', 'Trânsito', ClipboardList, 'Abordagens e multas', 'text-amber-400 bg-amber-500/10'],
+                  ['relatorios', 'Relatórios', FileText, 'Registros policiais', 'text-indigo-400 bg-indigo-500/10'],
+                  ['codigo-penal', 'Código Penal', Scale, 'Legislação penal', 'text-rose-400 bg-rose-500/10'],
+                  ['hierarquia', 'Hierarquia', Megaphone, 'Efetivo e comunicados', 'text-teal-400 bg-teal-500/10'],
+                  ...(isHighCommand ? [['comando', 'Alto Comando', Award, 'Administração', 'text-yellow-400 bg-yellow-500/10']] : [])
+                ].map(([id, label, Icon, description, color]) => (
+                  <button key={id} type="button" onClick={() => id === 'servico' ? document.getElementById('controle-servico')?.scrollIntoView({ block: 'start' }) : setActiveTab(id)} className="min-w-0 min-h-[112px] rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-400 flex flex-col items-center justify-center gap-2 p-3 text-center">
+                    <span className={`rounded-xl p-2.5 ${color}`}><Icon className="w-6 h-6" aria-hidden="true" /></span>
+                    <span className="text-sm font-semibold text-white break-words">{label}</span>
+                    <span className="text-xs text-slate-400">{description}</span>
                   </button>
                 ))}
               </div>
             </section>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div id="controle-servico" className="scroll-mt-48 grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 bg-slate-900/80 backdrop-blur-sm border border-blue-500/25 shadow-xl shadow-blue-950/20 rounded-2xl p-6 space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
