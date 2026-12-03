@@ -1,3 +1,4 @@
+import ArrestForm from '../components/arrests/ArrestForm';
 import {CaseCitizens} from '../components/infopen/CriminalAutomation';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Radio, Plus, Search, MapPin, Car, Clock, RefreshCw, X } from 'lucide-react';
@@ -16,7 +17,7 @@ const crimeTypes = {NAO_CLASSIFICADO:'Não classificado',ROUBO:'Roubo',FURTO:'Fu
 const crimeOptions = Object.entries(crimeTypes).map(([v,l])=><option key={v} value={v}>{l}</option>);
 const empty = {title:'',location:'',description:'',crime_type:'NAO_CLASSIFICADO'};
 
-export default function CAD({ currentUser, officers = [], onOpenMap, onGenerateReport }) {
+export default function CAD({ currentUser, officers = [], activeShift, onOpenMap, onGenerateReport }) {
   const [places,setPlaces]=useState([]);
   useEffect(()=>{let alive=true;fetch('/mapa/greenville-locais.json').then(r=>{if(!r.ok)throw Error('Mapa indisponível');return r.json()}).then(d=>{if(alive)setPlaces(d.markers||[])}).catch(()=>{});return()=>{alive=false};},[]);
   const [calls,setCalls] = useState([]), [selected,setSelected] = useState(null);
@@ -72,6 +73,7 @@ export default function CAD({ currentUser, officers = [], onOpenMap, onGenerateR
   const canClassify = call && call.status!=='CANCELADA' && (high || (call.assigned_officer_id===currentUser?.id && !call.crime_confirmed));
   const visible = calls.filter(c=>(filter==='all'||(filter==='active'&&!closed(c))||(filter==='mine'&&c.assigned_officer_id===currentUser?.id)||(filter==='closed'&&closed(c)))&&(!priorityFilter||c.priority===priorityFilter)&&(!crimeFilter||(c.crime_type||'NAO_CLASSIFICADO')===crimeFilter)&&`${c.call_number} ${c.title} ${c.location} ${c.assigned_vtr||''}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="space-y-5 text-slate-100">
+    <ArrestForm key={currentUser?.id} currentUser={currentUser} officers={officers} activeShift={activeShift}/>
     <header className="flex flex-wrap items-center justify-between gap-3"><div><div className="flex items-center gap-2 text-blue-400 text-xs font-bold tracking-widest"><Radio size={18}/> CENTRAL OPERACIONAL</div><h1 className="text-2xl font-bold mt-1">Despacho de ocorrências</h1><p className="text-sm text-slate-400">São Paulo Roleplay • Greenville</p></div><div className="flex gap-2"><button className="rounded-lg border border-slate-700 p-2" onClick={()=>{load();operational.refresh();}} aria-label="Atualizar"><RefreshCw size={18}/></button><button className={btn} onClick={()=>setShowNew(!showNew)}><Plus className="inline mr-1" size={16}/> Novo chamado</button></div></header>
     {error && <div role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-red-200">{error}</div>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[['Aguardando',calls.filter(c=>c.status==='AGUARDANDO').length,'text-amber-400'],['Em atendimento',calls.filter(c=>!closed(c)&&c.status!=='AGUARDANDO').length,'text-blue-400'],['Minhas ativas',calls.filter(c=>!closed(c)&&c.assigned_officer_id===currentUser?.id).length,'text-cyan-400'],['Finalizadas',calls.filter(c=>c.status==='FINALIZADA').length,'text-emerald-400']].map(([label,n,color])=><div key={label} className={panel}><div className="text-xs text-slate-400">{label}</div><div className={'text-3xl font-bold '+color}>{n}</div></div>)}</div>
