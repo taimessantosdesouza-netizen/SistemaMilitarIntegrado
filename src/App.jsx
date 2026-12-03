@@ -932,7 +932,7 @@ if (!currentUser) {
 )}
        
 {activeTab === 'cad' && (
-  <CAD onGenerateReport={importReportFromCad} currentUser={currentUser} officers={officers} onOpenMap={call => { setMapCall(call); setActiveTab('mapa'); }} />
+  <CAD activeShift={activeShift} onGenerateReport={importReportFromCad} currentUser={currentUser} officers={officers} onOpenMap={call => { setMapCall(call); setActiveTab('mapa'); }} />
 )}
 
 {activeTab === 'mapa' && (
