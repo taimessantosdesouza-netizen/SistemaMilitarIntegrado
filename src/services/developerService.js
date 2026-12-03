@@ -1,5 +1,10 @@
 import { supabase } from '../lib/supabase';
 const contracts = {
+  list_infractions: ['p_search','p_legislation','p_active','p_limit','p_offset'],
+  get_infraction: ['p_infraction_id'],
+  create_infraction: ['p_data','p_reason'],
+  update_infraction: ['p_infraction_id','p_data','p_reason'],
+  set_infraction_status: ['p_infraction_id','p_active','p_reason'],
   "list_active_duty": [],
   "list_duty_history": [
     "p_officer_id",
